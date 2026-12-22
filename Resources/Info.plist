@@ -7,8 +7,9 @@
     <key>CFBundleName</key><string>Paper Prompter</string>
     <key>CFBundleIdentifier</key><string>io.github.abwhb.PaperPrompter</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>2</string>
-    <key>CFBundleShortVersionString</key><string>2.0.0</string>
+    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>2.1.0</string>
+    <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
     <key>CFBundleIconFile</key><string>PaperPrompter</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSMultipleInstancesProhibited</key><true/>

@@ -175,12 +175,98 @@ private struct ReadingPane: View {
     }
 }
 
+struct CameraControls: View {
+    let device: Device
+    let settings: CameraSettings
+    let editable: Bool
+    let connected: Bool
+    let changeMode: (VideoMode) -> Void
+    let changeZoom: (Double) -> Void
+    let openControls: () -> Void
+
+    private var sizes: [FrameSize] {
+        device.modes.reduce(into: []) { if !$0.contains($1.size) { $0.append($1.size) } }
+    }
+    private func quality(_ mode: VideoMode) -> some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Resolution").font(.headline)
+                Picker("Resolution", selection: Binding(get: { mode.size }, set: { size in
+                    if let match = VideoMode.best(device.modes.filter { $0.size == size },
+                                                  near: VideoMode(size: size, fps: mode.fps)) {
+                        changeMode(match)
+                    }
+                })) {
+                    ForEach(sizes.contains(mode.size) ? sizes : [mode.size] + sizes, id: \.self) { size in
+                        Text(size.label).tag(size)
+                    }
+                }.labelsHidden()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Frame rate").font(.headline)
+                Picker("Frame rate", selection: Binding(get: { mode }, set: changeMode)) {
+                    if !device.modes.contains(mode) { Text("Auto").tag(mode) }
+                    ForEach(device.modes.filter { $0.size == mode.size }, id: \.self) { choice in
+                        Text("\(choice.rateLabel) fps").tag(choice)
+                    }
+                }.labelsHidden()
+            }.frame(width: 108)
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let mode = settings.mode, !device.modes.isEmpty { quality(mode) }
+            else { Text("Camera quality · Automatic").foregroundStyle(muted) }
+            VStack(spacing: 7) {
+                HStack {
+                    Text("Digital zoom").font(.headline)
+                    Spacer()
+                    Text(String(format: "%.2f×", settings.zoom)).monospacedDigit().bold()
+                }
+                HStack(spacing: 5) {
+                    ForEach([1.0, 1.5, 2, 3], id: \.self) { factor in
+                        let selected = abs(settings.zoom - factor) < 0.001
+                        Button { changeZoom(factor) } label: {
+                            Text(String(format: "%g×", factor)).font(.system(size: 14, weight: .semibold, design: .rounded))
+                                .frame(maxWidth: .infinity, minHeight: 28)
+                                .background(selected ? gold : .white.opacity(0.9), in: RoundedRectangle(cornerRadius: 7))
+                                .overlay(RoundedRectangle(cornerRadius: 7).stroke(ink.opacity(0.12)))
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                Slider(value: Binding(get: { settings.zoom }, set: changeZoom), in: 1...3, step: 0.05)
+                    .accessibilityLabel("Digital zoom").accessibilityValue(String(format: "%.2f×", settings.zoom))
+            }
+            if settings.zoom > 1 {
+                let detail = settings.mode.map { "Uses about \($0.size.detail(at: settings.zoom)) source pixels." } ?? "Digital zoom can soften detail."
+                Text("\(detail) Full take kept in Originals.").font(.callout).foregroundStyle(muted)
+            }
+            if device.manualFraming {
+                Divider()
+                Button(action: openControls) {
+                    HStack {
+                        Image(systemName: "viewfinder")
+                        Text(device.continuity ? "0.5× & iPhone framing" : "Mac camera framing")
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                    }.font(.headline).contentShape(Rectangle())
+                }.buttonStyle(.plain).disabled(!connected)
+                    .help("Reset digital zoom to 1× and open the macOS Video menu")
+                Text(connected
+                    ? "Resets digital zoom to 1×. Turn off Center Stage and hover over the Video menu preview to zoom or pan."
+                    : "Connect to use the Mac Video menu. Wide zoom depends on the camera.")
+                    .font(.callout).foregroundStyle(muted)
+            }
+        }.disabled(!editable).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 private struct InputsPane: View {
     @ObservedObject var studio: Studio
     @ObservedObject var capture: Capture
     func device(_ title: String, devices: [Device], id: Binding<String>) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title).font(.headline)
+        HStack(spacing: 7) {
+            Text(title).font(.headline).frame(width: 78, alignment: .leading)
             Picker(title, selection: id) {
                 Text("System default").tag("")
                 if !id.wrappedValue.isEmpty && !devices.contains(where: { $0.id == id.wrappedValue }) {
@@ -204,19 +290,25 @@ private struct InputsPane: View {
                 }.pickerStyle(.segmented).labelsHidden()
                 if !studio.options.audioOnly { device("Camera", devices: capture.cameras, id: $studio.options.camera) }
                 device("Microphone", devices: capture.microphones, id: $studio.options.microphone)
-            }.disabled(capture.locked || capture.phase == .preparing)
+            }.disabled(!capture.canEditInputs)
             if !studio.options.audioOnly {
-                Toggle("Preview behind the words", isOn: $studio.options.behind)
-                if capture.configured && !studio.options.behind, let session = capture.session {
-                    Preview(session: session).aspectRatio(16/9, contentMode: .fit)
-                        .background(.black).clipShape(RoundedRectangle(cornerRadius: 10))
+                if let session = capture.session, !studio.options.behind {
+                    let size = (capture.activeMode ?? .standard).size.dimensions
+                    Preview(session: session, mode: capture.activeMode, zoom: capture.zoom)
+                        .aspectRatio(size.width / size.height, contentMode: .fit).frame(maxHeight: 210)
+                        .frame(maxWidth: .infinity).background(.black).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
+                if let device = capture.camera(for: studio.options.camera) {
+                    CameraControls(device: device, settings: capture.settings(for: device),
+                        editable: capture.canEditInputs, connected: capture.configured,
+                        changeMode: { capture.setMode($0, for: device) },
+                        changeZoom: { capture.setZoom($0, for: device) },
+                        openControls: capture.openCameraControls)
+                }
+                Toggle("Preview behind the words", isOn: $studio.options.behind)
             }
-            if capture.configured {
-                Level(capture: capture)
-                Button("Disconnect inputs") { capture.disconnect() }.disabled(capture.locked)
-            } else {
-                Text("Use Connect & test below the reader to check framing and sound. Press Record when you’re ready.").foregroundStyle(muted)
+            if !capture.configured {
+                Text("Use Connect & test below the reader to check framing and sound.").foregroundStyle(muted)
             }
             Divider()
             Text("Save takes to").font(.headline)
@@ -273,7 +365,8 @@ struct Workspace: View {
             HStack {
                 Text(control.section.uppercased()).tracking(1.1).lineLimit(1)
                 Spacer()
-                if capture.locked { Label("REC   \(clockText(Double(capture.duration)))", systemImage: "record.circle.fill").foregroundStyle(.red) }
+                if capture.phase == .framing { Label("Saving zoomed take…", systemImage: "crop") }
+                else if capture.locked { Label("REC   \(clockText(Double(capture.duration)))", systemImage: "record.circle.fill").foregroundStyle(.red) }
                 Text("\(control.words) words    ·    ~\(clockText(Double(control.remaining))) left").monospacedDigit()
                 Button { studio.setFocus(!studio.focus) } label: {
                     Image(systemName: studio.focus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
@@ -282,7 +375,7 @@ struct Workspace: View {
                 .padding(.horizontal, 20).frame(height: 44)
             ZStack {
                 if studio.options.behind && !studio.options.audioOnly, let session = capture.session {
-                    Preview(session: session).opacity(0.48)
+                    Preview(session: session, mode: capture.activeMode, zoom: capture.zoom).opacity(0.48)
                 }
                 Stage(control: control, options: studio.options, paragraphs: studio.paragraphs)
                 if control.count > 0 {
@@ -319,13 +412,15 @@ struct Workspace: View {
             } label: {
                 Label(recordTitle, systemImage: capture.locked ? "stop.fill" : capture.configured ? "record.circle" : "slider.horizontal.3")
             }.buttonStyle(Stamp(fill: capture.configured ? rust : ink))
-                .disabled(capture.phase == .preparing || capture.phase == .finishing)
+                .disabled(!capture.canEditInputs && capture.phase != .starting && capture.phase != .recording)
         }.frame(height: 62)
     }
     private var recordTitle: String {
         switch capture.phase {
         case .idle: return studio.panel == "Inputs" && !studio.focus ? "Connect & test" : "Set up recording"
         case .preparing: return "Connecting…"
+        case .adjusting: return "Applying…"
+        case .framing: return "Cropping…"
         case .ready: return "Record"
         case .recording, .starting: return "Stop"
         case .finishing: return "Saving…"
@@ -366,10 +461,16 @@ struct Workspace: View {
                     }
                     if capture.configured {
                         HStack {
-                            Text(capture.inputName).lineLimit(1).truncationMode(.middle)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(capture.inputName).lineLimit(1).truncationMode(.middle)
+                                if let mode = capture.activeMode {
+                                    Text("\(mode.size.label) · \(mode.rateLabel) fps · \(String(format: "%g", capture.zoom))× digital")
+                                        .font(.caption.monospacedDigit()).foregroundStyle(muted).lineLimit(1)
+                                }
+                            }
                             Spacer()
                             Level(capture: capture).frame(width: 210)
-                            if !capture.locked { Button("Disconnect") { capture.disconnect() } }
+                            if capture.phase == .ready { Button("Disconnect") { capture.disconnect() } }
                         }.padding(.horizontal, 10).padding(.bottom, 6)
                     }
                     if let file = capture.lastFile, !capture.locked {
@@ -378,6 +479,9 @@ struct Workspace: View {
                             Spacer()
                             Button("Play take") { NSWorkspace.shared.open(file) }
                             Button("Reveal") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                            if let original = capture.lastOriginal {
+                                Button("Original") { NSWorkspace.shared.activateFileViewerSelecting([original]) }
+                            }
                         }.padding(8)
                     }
                     if !studio.focus {

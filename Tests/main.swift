@@ -101,6 +101,25 @@ func run() throws {
         try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "build/.work/\(panel).png"))
         if panel == "Reading" { window.setContentSize(NSSize(width: 940, height: 615)) }
     }
+    testCameraOptions(defaults: defaults, capture: studio.capture)
+    if let phone = studio.capture.cameras.first(where: { $0.continuity }) {
+        studio.options.camera = phone.id
+        if let mode = phone.modes.first(where: { $0.size == FrameSize(1920, 1080) && $0.fps == 60 }) {
+            studio.capture.setMode(mode, for: phone)
+        }
+        studio.capture.setZoom(2, for: phone)
+        window.setContentSize(NSSize(width: 1190, height: 755))
+        pump(0.2)
+        view.layoutSubtreeIfNeeded()
+        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        view.cacheDisplay(in: view.bounds, to: image)
+        try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "build/.work/iPhone.png"))
+    }
     window.orderOut(nil)
 }
-do { try run(); print("\(checks) checks passed") } catch { print(error); exit(1) }
+do { try run() } catch { print(error); exit(1) }
+Task { @MainActor in
+    do { try await testZoomMovie(); print("\(checks) checks passed"); exit(0) }
+    catch { print(error); exit(1) }
+}
+RunLoop.main.run()

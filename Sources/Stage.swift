@@ -172,20 +172,47 @@ struct Stage: NSViewRepresentable {
 
 final class CameraSurface: NSView {
     let preview = AVCaptureVideoPreviewLayer()
+    private let aperture = CALayer()
+    var imageSize = CGSize(width: 16, height: 9)
+    var zoom = 1.0
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
         preview.videoGravity = .resizeAspect
-        layer?.addSublayer(preview)
+        aperture.masksToBounds = true
+        aperture.addSublayer(preview)
+        layer?.addSublayer(aperture)
     }
     required init?(coder: NSCoder) { fatalError() }
-    override func layout() { super.layout(); preview.frame = bounds }
+    override func layout() {
+        super.layout()
+        guard !bounds.isEmpty, imageSize.width > 0, imageSize.height > 0 else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        aperture.frame = AVMakeRect(aspectRatio: imageSize, insideRect: bounds)
+        preview.frame = aperture.bounds.applying(Framing.transform(size: aperture.bounds.size, zoom: zoom))
+        CATransaction.commit()
+    }
 }
 struct Preview: NSViewRepresentable {
     let session: AVCaptureSession
+    let mode: VideoMode?
+    let zoom: Double
     func makeNSView(context: Context) -> CameraSurface { CameraSurface(frame: .zero) }
     func updateNSView(_ view: CameraSurface, context: Context) {
-        if view.preview.session !== session { view.preview.session = session }
+        if view.preview.session !== session {
+            view.preview.session = session
+            if let connection = view.preview.connection, connection.isVideoMirroringSupported {
+                connection.automaticallyAdjustsVideoMirroring = false
+                connection.isVideoMirrored = false
+            }
+        }
+        let size = (mode ?? .standard).size.dimensions
+        if view.imageSize != size || view.zoom != zoom {
+            view.imageSize = size
+            view.zoom = zoom
+            view.needsLayout = true
+        }
     }
     static func dismantleNSView(_ view: CameraSurface, coordinator: ()) { view.preview.session = nil }
 }

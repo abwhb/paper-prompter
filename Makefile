@@ -20,8 +20,8 @@ build/Paper\ Prompter.app/Contents/_CodeSignature/CodeResources: build/.work/Pap
 run: all
 	open "$(APP)"
 
-build/.work/Tests: $(CORE) Tests/main.swift Makefile | build/.work
-	$(SWIFTC) $(FLAGS) $(CORE) Tests/main.swift -o $@
+build/.work/Tests: $(CORE) $(wildcard Tests/*.swift) Makefile | build/.work
+	$(SWIFTC) $(FLAGS) $(CORE) $(wildcard Tests/*.swift) -o $@
 
 test: all build/.work/Tests
 	build/.work/Tests

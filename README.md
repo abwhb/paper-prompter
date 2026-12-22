@@ -16,6 +16,14 @@
 
 Video takes use QuickTime MOV. Voice-only takes use M4A. The default destination is `~/Movies/Paper Prompter`. Choose a different folder in **Inputs**. Recording goes to disk. Test a short take with your actual equipment before a long session.
 
+## Frame your shot
+
+In **Inputs → Video + voice**, select your camera. Choose **Resolution** and **Frame rate** before connecting or between takes. Paper Prompter starts at 1080p and 30 fps when available and remembers your choices for each camera. For faster movement, try 60 fps in good light. Only cameras that offer a 4K feed show a 4K option. The status below the reader shows the active camera format.
+
+- **Wider iPhone shot** — Select the iPhone, then **Connect & test → 0.5× & iPhone framing**. This clears the app’s digital crop and opens macOS camera controls. Turn off Center Stage and hover over the preview in the green Video menu. Drag the zoom control toward 0.5× where available. You can also pan by dragging the picture. [Apple’s manual framing guide](https://support.apple.com/en-us/105117) covers compatible devices.
+- **Tighter shot** — Choose 1×, 1.5×, 2× or 3×, or fine-tune the slider. Digital zoom crops the centre of the feed macOS supplies. Both previews show the crop. At 2× on a 1920 × 1080 feed, the crop uses 960 × 540 source pixels, then scales back to the chosen frame size. For the sharpest result, try the camera controls first and leave digital zoom at 1×.
+- **Saving** — At 1× the app saves one movie directly. Above 1× it records the full feed in an **Originals** subfolder and exports the framed take after you press Stop. Allow space for both. The original may include things outside your preview. Click **Original** to find it in Finder. If the export fails, the full take stays in Originals.
+
 ## Install from source
 
 Requires macOS 14 or later, Xcode 16 or newer or equivalent Apple command line tools, and a Mac desktop session for UI tests. No package downloads or accounts are needed to build.

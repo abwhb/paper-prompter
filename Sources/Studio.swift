@@ -33,7 +33,7 @@ struct Library {
 }
 
 final class Studio: ObservableObject {
-    let capture = Capture()
+    let capture: Capture
     let control = Transport()
     let library: Library
     let defaults: UserDefaults
@@ -79,6 +79,7 @@ final class Studio: ObservableObject {
     }
 
     init(library: Library, defaults: UserDefaults = .standard) throws {
+        capture = Capture(defaults: defaults)
         self.library = library
         self.defaults = defaults
         let data = defaults.data(forKey: "reader") ?? Data()

@@ -9,3 +9,7 @@
 ## Recording smoke test
 
 Test denied access, a real microphone, a second camera, and a disconnected input. Record a ten-second take with a clap at each end. Play it back, check both claps against the picture and confirm the file has no text overlay. Repeat in voice-only mode. Stop during the countdown, test low storage, and check that starting a second take leaves the first one untouched. The automated tests never activate the camera or microphone.
+
+1. Choose an iPhone via Continuity Camera. Check the resolutions and available frame rates, then change quality between takes. Compare the connected status and the saved movie in QuickTime’s Movie Inspector. Reconnect and check preferences for the iPhone and built-in camera independently.
+2. Open iPhone framing, disable Center Stage, and try the widest setting in the macOS Video menu. Confirm the app resets digital zoom to 1×. Compare the preview behind the script and in the sidebar against the movie at 1× and 2×, including a non-widescreen format if available.
+3. Check settings stay locked during recording and export. For zoomed takes compare the cropped movie with its full-frame original in Originals. Confirm audio and duration match. Verify an interrupted export leaves the original playable.
