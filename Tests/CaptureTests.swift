@@ -153,3 +153,65 @@ func testSwitching(library: Library, defaults: UserDefaults) throws {
         requests.removeAll()
     }
 }
+
+// A real iPhone removal can also post a generic runtime error and return an
+// NSError with AVErrorRecordingSuccessfullyFinishedKey set on the saved file.
+func testReconnect(studio: Studio, folder: URL) throws {
+    let capture = studio.capture
+    var previousOutput: TestMovie?
+    var previousURL: URL?
+    for outcome in ["phone", "reconnected", "missing", "empty", "failed", "microphone", "camera"] {
+        let session = RecordingSession()
+        let movie = TestMovie()
+        capture.attach(session: session, devices: [], camera: nil, mode: .standard, output: movie, preview: nil)
+        let oldFile = capture.lastFile
+        capture.record(folder: folder, hook: "reconnect")
+        check(movie.requested.wait(timeout: .now() + 1) == .success, "new output starts")
+        let url = movie.file!
+        check(oldFile != url, "new take has a separate path")
+        capture.fileOutput(movie, didStartRecordingTo: url, from: [])
+        pump(0.04)
+        if let previousOutput, let previousURL {
+            capture.fileOutput(previousOutput, didFinishRecordingTo: previousURL, from: [], error: nil)
+            pump(0.04)
+            check(capture.phase == .recording && capture.lastFile == oldFile, "ignore old output after reconnect")
+        }
+        var error: Error?
+        if outcome == "reconnected" {
+            check(capture.issue.isEmpty, "new recording starts with a clean status")
+            capture.stop()
+        } else {
+            let reason: Capture.Interruption = outcome == "camera" ? .camera : outcome == "microphone" ? .microphone : .phone
+            capture.interrupt(reason)
+            NotificationCenter.default.post(name: AVCaptureSession.runtimeErrorNotification, object: session)
+            pump(0.04)
+            check(capture.issue == reason.rawValue + " Finishing your recording…", "do not promise a save before file completion")
+            error = NSError(domain: AVFoundationErrorDomain, code: -11847, userInfo: [
+                AVErrorRecordingSuccessfullyFinishedKey: outcome != "failed",
+                NSLocalizedDescriptionKey: "Recording Stopped"
+            ])
+        }
+        check(movie.stopped.wait(timeout: .now() + 1) == .success, "one stop on current output")
+        if outcome != "missing" { try Data((outcome == "empty" ? "" : outcome).utf8).write(to: url) }
+        capture.fileOutput(movie, didFinishRecordingTo: url, from: [], error: error)
+        let deadline = Date().addingTimeInterval(2)
+        while capture.phase != (outcome == "reconnected" ? .ready : .idle) && Date() < deadline { pump(0.02) }
+        if ["failed", "missing", "empty"].contains(outcome) {
+            check(capture.issue.contains("couldn’t be saved") && !capture.issue.contains("has been saved"), "no false save confirmation")
+            check(capture.lastFile == oldFile, "failed take leaves previous file untouched")
+        } else {
+            let expected = ["phone":"iPhone", "camera":"Camera", "microphone":"Microphone"][outcome]
+            check(capture.issue == (expected.map { $0 + " disconnected. Your recording has been saved." } ?? ""), "device-specific confirmation")
+            check(capture.lastFile == url, "points to current take")
+            if outcome == "reconnected" {
+                check(try String(contentsOf: previousURL!, encoding:.utf8) == "phone", "first take survives second recording")
+            }
+        }
+        capture.disconnect()
+        pump(0.08)
+        check(capture.phase == .idle && capture.canEditInputs, "ready for next camera session")
+        previousOutput = movie
+        previousURL = url
+        capture.issue = ""
+    }
+}

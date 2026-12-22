@@ -270,7 +270,7 @@ private struct InputsPane: View {
             Picker(title, selection: id) {
                 Text("System default").tag("")
                 if !id.wrappedValue.isEmpty && !devices.contains(where: { $0.id == id.wrappedValue }) {
-                    Text("Disconnected · choose another").tag(id.wrappedValue)
+                    Text("Disconnected · reconnect or choose another").tag(id.wrappedValue)
                 }
                 ForEach(devices) { Text($0.name).tag($0.id) }
             }.labelsHidden().frame(maxWidth: .infinity, alignment: .leading)

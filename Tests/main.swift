@@ -118,6 +118,7 @@ func run() throws {
     window.orderOut(nil)
     testShutdown(studio: studio)
     try testRecordingTransitions(studio: studio, folder: root)
+    try testReconnect(studio: studio, folder: root)
     try testSwitching(library: library, defaults: defaults)
 }
 do { try run() } catch { print(error); exit(1) }

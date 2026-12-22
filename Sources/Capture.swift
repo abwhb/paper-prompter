@@ -55,7 +55,13 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
     private var meter: Timer?
     private var lastSound = Date()
     private var observers = [NSObjectProtocol]()
-    private var interrupted = false
+    enum Interruption: String {
+        case phone = "iPhone disconnected."
+        case camera = "Camera disconnected."
+        case microphone = "Microphone disconnected."
+        case session = "Capture was interrupted."
+    }
+    private var interruption: Interruption?
     private var started: Date?
     private var reconnect: ReaderOptions?
     private var authorization: Task<Void, Never>?
@@ -79,7 +85,7 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
                 guard let affected = note.object as? AVCaptureSession else { return }
                 DispatchQueue.main.async {
                     guard let self, self.configured, self.session === affected else { return }
-                    self.interrupt("Capture was interrupted. Check your devices and reconnect.")
+                    self.interrupt(self.lostInput ?? .session)
                 }
             })
         }
@@ -92,9 +98,13 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
             mediaType: .video, position: .unspecified).devices.map(Device.init)
         microphones = AVCaptureDevice.DiscoverySession(deviceTypes: [.microphone, .external],
             mediaType: .audio, position: .unspecified).devices.map(Device.init)
-        if configured && inputs.contains(where: { !$0.isConnected }) {
-            interrupt("An input disconnected. Check the take and select your devices again.")
-        }
+        if configured, let lostInput { interrupt(lostInput) }
+    }
+
+    private var lostInput: Interruption? {
+        guard let lost = inputs.first(where: { !$0.isConnected }) else { return nil }
+        guard lost.uniqueID == connectedCamera?.id else { return .microphone }
+        return connectedCamera?.continuity == true ? .phone : .camera
     }
 
     func camera(for id: String) -> Device? {
@@ -154,9 +164,14 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
         "Camera selected \(current.size.label) at \(current.rateLabel) fps. Check your framing before recording."
     }
 
-    private func interrupt(_ message: String) {
-        issue = message
-        interrupted = true
+    func interrupt(_ reason: Interruption) {
+        guard configured else { return }
+        // A single unplug can also deliver a generic session error.
+        if interruption == nil || interruption == .session || reason == .phone {
+            interruption = reason
+        }
+        let detail = locked ? "Finishing your recording…" : "Check your inputs and reconnect."
+        issue = (interruption ?? reason).rawValue + " " + detail
         if locked { stop() } else { disconnect() }
     }
 
@@ -298,7 +313,7 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
                 output: AVCaptureFileOutput, preview: AVCaptureVideoPreviewLayer?) {
         dispatchPrecondition(condition: .onQueue(.main))
         precondition(self.session == nil)
-        interrupted = false
+        interruption = nil
         inputs = devices
         connectedCamera = camera
         activeMode = mode
@@ -390,22 +405,35 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
             self.started = nil
             let finished = error == nil || (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true
             self.onFinish()
-            if finished && FileManager.default.fileExists(atPath: fileURL.path) {
-                if let error { self.issue = "Recording ended early. \(error.localizedDescription)" }
+            // The file callback can arrive before the device notification.
+            if let lost = self.lostInput { self.interruption = lost }
+            let file = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
+            if finished && file?.isRegularFile == true && (file?.fileSize ?? 0) > 0 {
                 self.lastFile = fileURL
                 self.lastOriginal = nil
+                var saved = "Your recording has been saved."
                 if let destination = self.cropDestination {
                     self.phase = .framing
                     do {
                         self.lastFile = try await Framing.render(fileURL, zoom: self.takeZoom, destination: destination)
                         self.lastOriginal = fileURL
                     } catch {
-                        self.issue = "Zoom failed. Full take saved in Originals. \(error.localizedDescription)"
+                        saved = "Zoom failed. Full take saved in Originals. \(error.localizedDescription)"
                     }
                 }
-            } else { self.issue = "Take couldn’t be saved. " + (error?.localizedDescription ?? "Check your storage.") }
+                if let reason = self.interruption {
+                    self.issue = reason.rawValue + " " + saved
+                } else if let error {
+                    self.issue = "Recording ended early. " + saved + " " + error.localizedDescription
+                } else if self.cropDestination != nil && self.lastOriginal == nil {
+                    self.issue = saved
+                }
+            } else {
+                let prefix = self.interruption.map { $0.rawValue + " " } ?? ""
+                self.issue = prefix + "Take couldn’t be saved. " + (error?.localizedDescription ?? "Check your storage.")
+            }
             self.phase = .ready
-            if self.interrupted || self.session?.isRunning != true { self.disconnect() }
+            if self.interruption != nil || self.session?.isRunning != true { self.disconnect() }
         }
     }
 }
