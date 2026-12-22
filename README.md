@@ -18,6 +18,8 @@ Video takes use QuickTime MOV. Voice-only takes use M4A. The default destination
 
 You can switch cameras and microphones between takes. While connected, choosing a new input releases the old one and reconnects automatically. Changing between voice and video modes disconnects both inputs until you press **Connect & test**. If permission is pending, check the macOS prompt or use **Cancel connection**. During recording and saving the selectors stay locked. Wait for **Saved** before switching.
 
+If the iPhone disconnects during a take, wait for the save message. Use **Play take** to check where the recording ended. If the iPhone disappears from the camera list, [plug it into the Mac, lock it and mount it again](https://support.apple.com/en-us/102546). In **Inputs**, check the camera and mic, click **Connect & test** and confirm the preview before recording again.
+
 ## Frame your shot
 
 In **Inputs → Video + voice**, select your camera. Choose **Resolution** and **Frame rate** before connecting or between takes. Paper Prompter starts at 1080p and 30 fps when available and remembers your choices for each camera. For faster movement, try 60 fps in good light. Only cameras that offer a 4K feed show a 4K option. The status below the reader shows the active camera format.
