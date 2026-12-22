@@ -66,7 +66,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             warning.addButton(withTitle: "Quit without saving")
             if warning.runModal() != .alertSecondButtonReturn { return .terminateCancel }
         }
-        studio.capture.disconnect()
+        if studio.capture.session != nil {
+            studio.capture.onDisconnect = { sender.reply(toApplicationShouldTerminate: true) }
+            studio.capture.disconnect()
+            return .terminateLater
+        }
         return .terminateNow
     }
     @objc func updates() { if studio?.capture.locked == false { Update.check() } }

@@ -43,10 +43,6 @@ final class Studio: ObservableObject {
     @Published var saved = true
     @Published var options: ReaderOptions {
         didSet {
-            if options.camera != oldValue.camera || options.microphone != oldValue.microphone || options.audioOnly != oldValue.audioOnly {
-                capture.disconnect()
-                capture.issue = ""
-            }
             defaults.set(try? JSONEncoder().encode(options), forKey: "reader")
             if options.directions != oldValue.directions {
                 paragraphs = script.selected(choices, directions: options.directions)
@@ -78,8 +74,8 @@ final class Studio: ObservableObject {
         return all.filter { ["mov","m4a","mp4","webm"].contains($0.pathExtension.lowercased()) }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    init(library: Library, defaults: UserDefaults = .standard) throws {
-        capture = Capture(defaults: defaults)
+    init(library: Library, defaults: UserDefaults = .standard, capture: Capture? = nil) throws {
+        self.capture = capture ?? Capture(defaults: defaults)
         self.library = library
         self.defaults = defaults
         let data = defaults.data(forKey: "reader") ?? Data()
@@ -88,12 +84,25 @@ final class Studio: ObservableObject {
         source = initial
         script = Script(initial)
         paragraphs = script.selected(choices, directions: options.directions)
-        capture.onStart = { [weak self] in
+        self.capture.onStart = { [weak self] in
             guard let self, self.options.autoScroll else { return }
             self.control.reset()
             self.control.start(countdown: self.options.countdown)
         }
-        capture.onFinish = { [weak self] in self?.control.pause() }
+        self.capture.onFinish = { [weak self] in self?.control.pause() }
+    }
+
+    // A queued picker event may arrive after recording starts. Reject it before
+    // touching published preferences or tearing down a file that's still open.
+    func input<Value: Equatable>(_ key: WritableKeyPath<ReaderOptions, Value>) -> Binding<Value> {
+        Binding(get: { self.options[keyPath: key] }, set: { value in
+            guard self.capture.canEditInputs, self.options[keyPath: key] != value else { return }
+            let audioOnly = self.options.audioOnly
+            self.options[keyPath: key] = value
+            let switching = self.capture.phase == .ready && self.options.audioOnly == audioOnly
+            self.capture.issue = ""
+            self.capture.disconnect(then: switching ? self.options : nil)
+        })
     }
 
     func rebuild() {

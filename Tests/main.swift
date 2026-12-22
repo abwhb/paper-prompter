@@ -116,6 +116,9 @@ func run() throws {
         try image.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "build/.work/iPhone.png"))
     }
     window.orderOut(nil)
+    testShutdown(studio: studio)
+    try testRecordingTransitions(studio: studio, folder: root)
+    try testSwitching(library: library, defaults: defaults)
 }
 do { try run() } catch { print(error); exit(1) }
 Task { @MainActor in

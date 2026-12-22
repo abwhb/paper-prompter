@@ -32,11 +32,19 @@ func testCameraOptions(defaults: UserDefaults, capture: Capture) {
     let centre = CGRect(x: 480, y: 270, width: 960, height: 540)
     check(centre.applying(Framing.transform(size: size, zoom: 2)) == CGRect(origin: .zero, size: size), "2× centred crop")
     let surface = CameraSurface(frame: NSRect(x: 0, y: 0, width: 400, height: 400))
+    let preview = AVCaptureVideoPreviewLayer()
+    surface.show(preview)
     surface.imageSize = size
     surface.zoom = 2
     surface.layout()
-    check(surface.preview.superlayer?.frame == CGRect(x: 0, y: 87.5, width: 400, height: 225), "fit aperture to stage")
-    check(surface.preview.frame == CGRect(x: -200, y: -112.5, width: 800, height: 450), "preview zoom inside aperture")
+    check(preview.superlayer?.frame == CGRect(x: 0, y: 87.5, width: 400, height: 225), "fit aperture to stage")
+    check(preview.frame == CGRect(x: -200, y: -112.5, width: 800, height: 450), "preview zoom inside aperture")
+    let second = CameraSurface(frame: surface.bounds)
+    second.show(preview)
+    surface.detach()
+    check(preview.superlayer != nil && second.preview === preview, "late teardown preserves the new preview")
+    second.detach()
+    check(preview.superlayer == nil, "detached preview leaves no layer behind")
 }
 
 // A white centre on black makes an incorrect crop immediately detectable, without a real input.

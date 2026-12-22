@@ -23,11 +23,13 @@ struct CaptureIssue: LocalizedError {
 }
 
 final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDelegate {
-    enum Phase { case idle, preparing, adjusting, ready, starting, recording, finishing, framing }
+    enum Phase { case idle, preparing, adjusting, ready, starting, recording, finishing, framing, disconnecting }
     @Published private(set) var phase: Phase = .idle
+    @Published private(set) var permissionPrompt: String?
     @Published private(set) var cameras = [Device]()
     @Published private(set) var microphones = [Device]()
-    @Published private(set) var session: AVCaptureSession?
+    private(set) var session: AVCaptureSession?
+    @Published private(set) var previewLayer: AVCaptureVideoPreviewLayer?
     @Published private(set) var level: Float = -100
     @Published private(set) var quiet = false
     @Published private(set) var duration = 0
@@ -36,6 +38,7 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
     @Published private(set) var lastOriginal: URL?
     var onStart: () -> Void = {}
     var onFinish: () -> Void = {}
+    var onDisconnect: (() -> Void)?
     var locked: Bool { phase == .recording || phase == .starting || phase == .finishing || phase == .framing }
     var configured: Bool { phase == .ready || phase == .adjusting || locked }
     var canEditInputs: Bool { phase == .idle || phase == .ready }
@@ -54,22 +57,30 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
     private var observers = [NSObjectProtocol]()
     private var interrupted = false
     private var started: Date?
+    private var reconnect: ReaderOptions?
+    private var authorization: Task<Void, Never>?
+    private let requestAccess: (AVMediaType) async -> Bool
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard,
+         requestAccess: @escaping (AVMediaType) async -> Bool = { await AVCaptureDevice.requestAccess(for: $0) }) {
+        self.requestAccess = requestAccess
         self.defaults = defaults
         preferences = (try? JSONDecoder().decode([String: CameraSettings].self,
             from: defaults.data(forKey: "cameraSettings") ?? Data())) ?? [:]
         super.init()
         refresh()
         for name in [AVCaptureDevice.wasConnectedNotification, AVCaptureDevice.wasDisconnectedNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                self?.refresh()
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                DispatchQueue.main.async { self?.refresh() }
             })
         }
         for name in [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.wasInterruptedNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                guard let self, let current = self.session, current === (note.object as? AVCaptureSession) else { return }
-                self.interrupt("Capture was interrupted. Check your devices and reconnect.")
+            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                guard let affected = note.object as? AVCaptureSession else { return }
+                DispatchQueue.main.async {
+                    guard let self, self.configured, self.session === affected else { return }
+                    self.interrupt("Capture was interrupted. Check your devices and reconnect.")
+                }
             })
         }
     }
@@ -149,44 +160,72 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
         if locked { stop() } else { disconnect() }
     }
 
-    func disconnect() {
+    func disconnect(then next: ReaderOptions? = nil) {
         guard !locked, phase != .preparing else { return }
+        reconnect = next
+        guard phase != .disconnecting, let old = session else { return }
+        phase = .disconnecting
         meter?.invalidate()
         meter = nil
         level = -100
         quiet = false
-        let old = session
-        session = nil
+        let layer = previewLayer
+        previewLayer = nil
         connectedCamera = nil
         activeMode = nil
-        output = nil
-        inputs = []
-        phase = .idle
-        if let old { queue.async { old.stopRunning() } }
+        // On macOS stopRunning can synchronously call back to the main thread while
+        // holding the session lock. Never detach a preview from SwiftUI teardown.
+        queue.async {
+            old.stopRunning()
+            layer?.session = nil
+            DispatchQueue.main.async {
+                guard self.session === old else { return }
+                self.session = nil
+                self.output = nil
+                self.inputs = []
+                self.phase = .idle
+                let next = self.reconnect
+                self.reconnect = nil
+                if let done = self.onDisconnect {
+                    self.onDisconnect = nil
+                    done()
+                } else if let next {
+                    self.prepare(next)
+                }
+            }
+        }
     }
 
-    private static func access(_ media: AVMediaType) async throws {
-        let allowed = await AVCaptureDevice.requestAccess(for: media)
-        if !allowed {
-            let name = media == .video ? "Camera" : "Microphone"
-            throw CaptureIssue(message: "Allow \(name) in System Settings → Privacy & Security → \(name), then reconnect.")
-        }
+    func cancelPermissionWait() {
+        guard phase == .preparing, let authorization else { return }
+        authorization.cancel()
+        self.authorization = nil
+        permissionPrompt = nil
+        phase = .idle
     }
 
     func prepare(_ options: ReaderOptions) {
         guard phase == .idle else { return }
         phase = .preparing
         issue = ""
-        interrupted = false
-        Task { @MainActor in
-            do {
-                try await Self.access(.audio)
-                if !options.audioOnly { try await Self.access(.video) }
-                self.configure(options)
-            } catch {
-                self.phase = .idle
-                self.issue = error.localizedDescription
+        authorization = Task { @MainActor in
+            let media: [AVMediaType] = options.audioOnly ? [.audio] : [.audio, .video]
+            for type in media {
+                guard !Task.isCancelled else { return }
+                let name = type == .video ? "Camera" : "Microphone"
+                self.permissionPrompt = name
+                let allowed = await self.requestAccess(type)
+                guard !Task.isCancelled else { return }
+                self.permissionPrompt = nil
+                if !allowed {
+                    self.authorization = nil
+                    self.phase = .idle
+                    self.issue = "Allow \(name) in System Settings → Privacy & Security → \(name), then reconnect."
+                    return
+                }
             }
+            self.authorization = nil
+            self.configure(options)
         }
     }
 
@@ -220,6 +259,13 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
                     video.automaticallyAdjustsVideoMirroring = false
                     video.isVideoMirrored = false
                 }
+                // One layer per session. Moving it between preview surfaces only
+                // reparents the CALayer, even while recording or changing format.
+                let layer = options.audioOnly ? nil : AVCaptureVideoPreviewLayer(session: capture)
+                if let connection = layer?.connection, connection.isVideoMirroringSupported {
+                    connection.automaticallyAdjustsVideoMirroring = false
+                    connection.isVideoMirrored = false
+                }
                 let camera = options.audioOnly ? nil : devices.first
                 let device = camera.map(Device.init)
                 let target = device.flatMap { (saved[$0.id] ?? CameraSettings()).resolved(for: $0.modes).mode }
@@ -235,14 +281,8 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
                 let mode = camera.map(VideoMode.current)
                 if let mode, let target, mode != target { notice = Self.formatWarning(mode) }
                 DispatchQueue.main.async { [devices, notice] in
-                    self.inputs = devices
-                    self.connectedCamera = device
-                    self.activeMode = mode
                     self.issue = notice
-                    self.output = sink
-                    self.session = capture
-                    self.phase = .ready
-                    self.startMeter()
+                    self.attach(session: capture, devices: devices, camera: device, mode: mode, output: sink, preview: layer)
                 }
             } catch {
                 if capture.isRunning { capture.stopRunning() }
@@ -254,12 +294,27 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
         }
     }
 
+    func attach(session: AVCaptureSession, devices: [AVCaptureDevice], camera: Device?, mode: VideoMode?,
+                output: AVCaptureFileOutput, preview: AVCaptureVideoPreviewLayer?) {
+        dispatchPrecondition(condition: .onQueue(.main))
+        precondition(self.session == nil)
+        interrupted = false
+        inputs = devices
+        connectedCamera = camera
+        activeMode = mode
+        self.output = output
+        self.session = session
+        previewLayer = preview
+        phase = .ready
+        startMeter()
+    }
+
     var inputName: String { inputs.map(\.localizedName).joined(separator: "  ·  ") }
     private func startMeter() {
         lastSound = Date()
         meter?.invalidate()
         meter = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
-            guard let self, let output = self.output else { return }
+            guard let self, self.phase == .ready || self.phase == .recording, let output = self.output else { return }
             let power = output.connection(with: .audio)?.audioChannels.map(\.averagePowerLevel).max() ?? -100
             self.level = power.isFinite ? max(-100, min(0, power)) : -100
             if self.level > -55 { self.lastSound = Date() }
@@ -298,24 +353,31 @@ final class Capture: NSObject, ObservableObject, AVCaptureFileOutputRecordingDel
             issue = ""
             duration = 0
             phase = .starting
-            if let audio = output as? AVCaptureAudioFileOutput {
-                audio.startRecording(to: url, outputFileType: .m4a, recordingDelegate: self)
-            } else {
-                output.startRecording(to: url, recordingDelegate: self)
+            queue.async {
+                if let audio = output as? AVCaptureAudioFileOutput {
+                    audio.startRecording(to: url, outputFileType: .m4a, recordingDelegate: self)
+                } else {
+                    output.startRecording(to: url, recordingDelegate: self)
+                }
             }
         } catch { issue = error.localizedDescription }
     }
 
     func stop() {
         guard phase == .recording || phase == .starting else { return }
+        let started = phase == .recording
         phase = .finishing
-        output?.stopRecording()
+        // An early Stop is delivered once the file output acknowledges Start.
+        if started, let output { queue.async { output.stopRecording() } }
     }
 
     func fileOutput(_ output: AVCaptureFileOutput, didStartRecordingTo fileURL: URL, from connections: [AVCaptureConnection]) {
         DispatchQueue.main.async {
             guard self.output === output else { return }
-            guard self.phase == .starting else { if self.phase == .finishing { output.stopRecording() }; return }
+            guard self.phase == .starting else {
+                if self.phase == .finishing { self.queue.async { output.stopRecording() } }
+                return
+            }
             self.phase = .recording
             self.started = Date()
             self.onStart()

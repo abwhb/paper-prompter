@@ -13,3 +13,11 @@ Test denied access, a real microphone, a second camera, and a disconnected input
 1. Choose an iPhone via Continuity Camera. Check the resolutions and available frame rates, then change quality between takes. Compare the connected status and the saved movie in QuickTime’s Movie Inspector. Reconnect and check preferences for the iPhone and built-in camera independently.
 2. Open iPhone framing, disable Center Stage, and try the widest setting in the macOS Video menu. Confirm the app resets digital zoom to 1×. Compare the preview behind the script and in the sidebar against the movie at 1× and 2×, including a non-widescreen format if available.
 3. Check settings stay locked during recording and export. For zoomed takes compare the cropped movie with its full-frame original in Originals. Confirm audio and duration match. Verify an interrupted export leaves the original playable.
+
+## Disconnect regression
+
+Use a dedicated test folder and a consenting tester. Set a short automatic recording limit in any unattended hardware test. Keep personal takes out of the test folder.
+
+- With preview behind the text, record, stop and immediately switch cameras. Verify the selector locks until the new connection is ready. Switch microphones, repeat in the sidebar and press Disconnect. The saved file must remain playable and the camera indicator should go out when no other apps are using it.
+- Check a rapid Start and Stop, application quit while connected, interruption during recording and a late picker event. Verify the app stays responsive, preserves any finalized take and can connect again. Cancel a pending permission request and confirm that granting it later cannot silently open a device.
+- `make test` simulates the main-thread callback from a stopping session, preview moves, file delegate events, switch ordering and canceled permission requests without opening devices.

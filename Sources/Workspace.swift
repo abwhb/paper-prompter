@@ -282,19 +282,20 @@ private struct InputsPane: View {
                 Text("Recording setup").font(.title2.bold())
                 Spacer()
                 Button { capture.refresh() } label: { Image(systemName: "arrow.clockwise") }.help("Refresh devices")
+                    .disabled(!capture.canEditInputs)
             }
             Group {
-                Picker("Mode", selection: $studio.options.audioOnly) {
+                Picker("Mode", selection: studio.input(\.audioOnly)) {
                     Text("Video + voice").tag(false)
                     Text("Voice only").tag(true)
                 }.pickerStyle(.segmented).labelsHidden()
-                if !studio.options.audioOnly { device("Camera", devices: capture.cameras, id: $studio.options.camera) }
-                device("Microphone", devices: capture.microphones, id: $studio.options.microphone)
+                if !studio.options.audioOnly { device("Camera", devices: capture.cameras, id: studio.input(\.camera)) }
+                device("Microphone", devices: capture.microphones, id: studio.input(\.microphone))
             }.disabled(!capture.canEditInputs)
             if !studio.options.audioOnly {
-                if let session = capture.session, !studio.options.behind {
+                if let layer = capture.previewLayer, !studio.options.behind {
                     let size = (capture.activeMode ?? .standard).size.dimensions
-                    Preview(session: session, mode: capture.activeMode, zoom: capture.zoom)
+                    Preview(layer: layer, mode: capture.activeMode, zoom: capture.zoom)
                         .aspectRatio(size.width / size.height, contentMode: .fit).frame(maxHeight: 210)
                         .frame(maxWidth: .infinity).background(.black).clipShape(RoundedRectangle(cornerRadius: 10))
                 }
@@ -307,8 +308,11 @@ private struct InputsPane: View {
                 }
                 Toggle("Preview behind the words", isOn: $studio.options.behind)
             }
-            if !capture.configured {
+            if capture.phase == .idle {
                 Text("Use Connect & test below the reader to check framing and sound.").foregroundStyle(muted)
+            } else if let permission = capture.permissionPrompt {
+                Text("Waiting for macOS permission. Check the \(permission) prompt.").foregroundStyle(muted)
+                Button("Cancel connection") { capture.cancelPermissionWait() }
             }
             Divider()
             Text("Save takes to").font(.headline)
@@ -374,8 +378,8 @@ struct Workspace: View {
             }.font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(gold)
                 .padding(.horizontal, 20).frame(height: 44)
             ZStack {
-                if studio.options.behind && !studio.options.audioOnly, let session = capture.session {
-                    Preview(session: session, mode: capture.activeMode, zoom: capture.zoom).opacity(0.48)
+                if studio.options.behind && !studio.options.audioOnly, let layer = capture.previewLayer {
+                    Preview(layer: layer, mode: capture.activeMode, zoom: capture.zoom).opacity(0.48)
                 }
                 Stage(control: control, options: studio.options, paragraphs: studio.paragraphs)
                 if control.count > 0 {
@@ -419,6 +423,7 @@ struct Workspace: View {
         switch capture.phase {
         case .idle: return studio.panel == "Inputs" && !studio.focus ? "Connect & test" : "Set up recording"
         case .preparing: return "Connecting…"
+        case .disconnecting: return "Disconnecting…"
         case .adjusting: return "Applying…"
         case .framing: return "Cropping…"
         case .ready: return "Record"

@@ -16,6 +16,8 @@
 
 Video takes use QuickTime MOV. Voice-only takes use M4A. The default destination is `~/Movies/Paper Prompter`. Choose a different folder in **Inputs**. Recording goes to disk. Test a short take with your actual equipment before a long session.
 
+You can switch cameras and microphones between takes. While connected, choosing a new input releases the old one and reconnects automatically. Changing between voice and video modes disconnects both inputs until you press **Connect & test**. If permission is pending, check the macOS prompt or use **Cancel connection**. During recording and saving the selectors stay locked. Wait for **Saved** before switching.
+
 ## Frame your shot
 
 In **Inputs → Video + voice**, select your camera. Choose **Resolution** and **Frame rate** before connecting or between takes. Paper Prompter starts at 1080p and 30 fps when available and remembers your choices for each camera. For faster movement, try 60 fps in good light. Only cameras that offer a 4K feed show a 4K option. The status below the reader shows the active camera format.
