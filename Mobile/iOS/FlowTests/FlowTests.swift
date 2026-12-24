@@ -57,11 +57,11 @@ final class FlowTests: XCTestCase {
             let host = XCUIApplication(bundleIdentifier: "local.paper.TestHost")
             host.launch()
             let target = host.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@", "Paper Prompter")
+                NSPredicate(format: "label CONTAINS %@", "First Draft")
             ).firstMatch
             guard target.waitForExistence(timeout: 6) else {
                 print(host.debugDescription)
-                XCTFail("Missing Paper Prompter")
+                XCTFail("Missing First Draft")
                 return
             }
             target.tap()

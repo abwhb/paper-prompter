@@ -1,6 +1,6 @@
 <resources>
     <color name="brand">#F4472B</color>
-    <string name="wordmark">Paper\nPrompter</string>
+    <string name="wordmark">First\nDraft</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="again">Play again</string>

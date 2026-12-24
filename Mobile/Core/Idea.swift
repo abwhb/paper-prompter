@@ -144,7 +144,7 @@ struct Notebook {
                 let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
             else {
                 throw PaperError(
-                    "Paper Prompter cannot open its shared folder. Check the App Group for both targets.")
+                    "First Draft cannot open its shared folder. Check the App Group for both targets.")
             }
             return try Notebook(root: folder.appendingPathComponent("Notebook", isDirectory: true))
         #else

@@ -349,7 +349,7 @@ public final class Notebook extends Activity implements RecognitionListener {
     }
     if (files == null || files.length == 0) {
       label("What’s your take?", 30, ink).setTypeface(Typeface.SERIF, Typeface.BOLD);
-      label("Share a link to Paper Prompter or start with a note. Dictate an angle, write a script "
+      label("Share a link to First Draft or start with a note. Dictate an angle, write a script "
               + "and rehearse.",
           18, pencil);
     }
@@ -494,10 +494,10 @@ public final class Notebook extends Activity implements RecognitionListener {
           out.write(exporting);
         }
         exporting = null;
-        toast("Paper file saved.");
+        toast("Draft file saved.");
       }
     } catch (Exception e) {
-      toast("Couldn’t read or write this Paper file.");
+      toast("Couldn’t read or write this draft file.");
     }
   }
   private void reader() {

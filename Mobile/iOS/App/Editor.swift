@@ -117,7 +117,7 @@ struct Editor: View {
                 voice.transcribe(disk.media(idea, name), locale: language) { appendNote($0) }
             }
             .alert(
-                "Paper Prompter", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })
+                "First Draft", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })
             ) {
                 Button("OK") {}
             } message: {
@@ -324,7 +324,7 @@ struct Editor: View {
         NavigationStack {
             List {
                 Section("Choose what leaves this phone") {
-                    Button("Paper file · notes, link, script and tasks", systemImage: "doc") {
+                    Button("Draft file · notes, link, script and tasks", systemImage: "doc") {
                         export("Idea.paper.json")
                     }
                     Button("Script for Mac · plain text", systemImage: "text.alignleft") { export("Script.txt") }

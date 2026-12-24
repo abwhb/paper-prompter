@@ -136,7 +136,7 @@ struct Home: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Image("Mark").resizable().frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 10))
-                Text("Paper\nPrompter").font(.system(size: 19, weight: .black, design: .rounded)).tracking(-0.7)
+                Text("First\nDraft").font(.system(size: 19, weight: .black, design: .rounded)).tracking(-0.7)
                     .lineSpacing(-4).fixedSize()
                 Spacer()
                 Button {
@@ -149,7 +149,7 @@ struct Home: View {
                     Button("Import idea, script or movie", systemImage: "square.and.arrow.down") {
                         importing = true
                     }
-                    Button("Using Paper Prompter", systemImage: "questionmark.circle") { help = true }
+                    Button("Using First Draft", systemImage: "questionmark.circle") { help = true }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 40, height: 44)
                 }.accessibilityLabel("More")
@@ -295,7 +295,7 @@ struct Home: View {
                         Color.sheet, in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Save from Instagram").font(.headline)
-                        Text("Add Paper Prompter to Share").font(.subheadline).foregroundStyle(Color.pencil)
+                        Text("Add First Draft to Share").font(.subheadline).foregroundStyle(Color.pencil)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
@@ -345,7 +345,7 @@ struct Help: View {
             List {
                 Section("From Instagram") {
                     Text(
-                        "On a Reel, tap Share and open the system share sheet. Choose Paper Prompter under More. Save the link and a thought. If it’s missing, copy the link and paste it into a new idea. A link needs the original post to stay available."
+                        "On a Reel, tap Share and open the system share sheet. Choose First Draft under More. Save the link and a thought. If it’s missing, copy the link and paste it into a new idea. A link needs the original post to stay available."
                     )
                 }
                 Section("Local by default") {
@@ -355,7 +355,7 @@ struct Help: View {
                 }
                 Section("Move an idea") {
                     Text(
-                        "Use Share inside an idea to send the text and checklist as a Paper file. Send audio and videos separately. Share a script as text to open it in Paper Prompter on your Mac. Export important work before deleting the app."
+                        "Use Share inside an idea to send the text and checklist as a draft file. Send audio and videos separately. Share a script as text to open it in Paper Prompter on your Mac. Export important work before deleting the app."
                     )
                 }
                 Section("Your agent") {

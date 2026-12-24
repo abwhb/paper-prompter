@@ -15,7 +15,7 @@ final class ShareController: UIViewController {
         close.setTitle("Cancel", for: .normal)
         close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
         let brand = UILabel()
-        brand.text = "Paper Prompter"
+        brand.text = "First Draft"
         brand.font = .systemFont(ofSize: 20, weight: .black)
         let mark = UIImageView(image: UIImage(named: "mark"))
         mark.layer.cornerRadius = 8
