@@ -1,8 +1,10 @@
 # Someplace
 
-Someplace is a free, open-source notebook for creators. Save a Reel alongside the reason you liked it. Jot down a thought or leave yourself a voice note. When you’re ready to film, turn your notes into a script and read it to camera.
+Someplace is an open-source notebook for creators. Save a Reel alongside the reason you liked it. Jot down a thought or leave yourself a voice note. When you’re ready to film, turn your notes into a script and read it to camera.
 
-Your notebook lives on your phone. No account required. [MIT license](../LICENSE).
+Your notebook lives on your phone. No account required. The source is available under the [MIT license](../LICENSE). The planned App Store version is a one-time purchase.
+
+[Support](https://abwhb.github.io/paper-prompter/someplace/) · [iPhone privacy policy](https://abwhb.github.io/paper-prompter/someplace/privacy/)
 
 ![Someplace on an iPhone simulator showing the notebook, script editor and rehearsal view](Brand/Preview.png)
 

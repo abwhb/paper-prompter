@@ -151,6 +151,9 @@ struct Home: View {
                         importing = true
                     }
                     Button("Using Someplace", systemImage: "questionmark.circle") { help = true }
+                    if let url = URL(string: "https://abwhb.github.io/paper-prompter/someplace/privacy/") {
+                        Link(destination: url) { Label("Privacy policy", systemImage: "hand.raised") }
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 40, height: 44)
                 }.accessibilityLabel("More")
@@ -383,6 +386,14 @@ struct Help: View {
                     Text(
                         "Send a single brief. Review the response and save it as a separate script. An external agent may process anything you choose to share."
                     )
+                }
+                Section("Help and privacy") {
+                    if let url = URL(string: "https://abwhb.github.io/paper-prompter/someplace/") {
+                        Link("Someplace support", destination: url)
+                    }
+                    if let url = URL(string: "https://abwhb.github.io/paper-prompter/someplace/privacy/") {
+                        Link("Privacy policy", destination: url)
+                    }
                 }
             }.navigationTitle("Field guide").toolbar { Button("Done") { dismiss() } }
         }
