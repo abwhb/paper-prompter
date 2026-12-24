@@ -1,12 +1,20 @@
+import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
 
-final class ShareController: UIViewController {
+final class ShareController: UIViewController, PHPickerViewControllerDelegate {
     private let headline = UILabel(), hint = UILabel(), angle = UITextField(), save = UIButton(type: .system)
+    private let choose = UIButton(type: .system), preview = UIImageView(),
+        spinner = UIActivityIndicatorView(style: .medium)
     private var item = Idea()
     private var disk: Notebook?
+    private var staged: Notebook?
     private var committed = false
     private var cancelled = false
+    private var work: Task<Void, Never>?
+    private let ink = UIColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1)
+    private let red = UIColor(red: 0.72, green: 0.16, blue: 0.09, alpha: 1)
+
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .light
@@ -14,6 +22,7 @@ final class ShareController: UIViewController {
         let close = UIButton(type: .system)
         close.setTitle("Cancel", for: .normal)
         close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
+        close.tintColor = red
         let brand = UILabel()
         brand.text = "First Draft"
         brand.font = .systemFont(ofSize: 20, weight: .black)
@@ -22,102 +31,174 @@ final class ShareController: UIViewController {
         mark.clipsToBounds = true
         mark.widthAnchor.constraint(equalToConstant: 34).isActive = true
         mark.heightAnchor.constraint(equalToConstant: 34).isActive = true
-        close.tintColor = UIColor(red: 0.72, green: 0.16, blue: 0.09, alpha: 1)
-        let bar = UIStackView(arrangedSubviews: [mark, brand, close])
+        let bar = UIStackView(arrangedSubviews: [mark, brand, spinner, close])
         bar.alignment = .center
         bar.spacing = 10
         bar.axis = .horizontal
         headline.text = "Save to notebook"
-        headline.font = .systemFont(ofSize: 29, weight: .bold)
+        headline.font = .systemFont(ofSize: 27, weight: .bold)
         headline.numberOfLines = 2
         hint.text = "Reading the share…"
         hint.numberOfLines = 4
-        hint.textColor = .secondaryLabel
+        hint.textColor = .darkGray
+        preview.clipsToBounds = true
+        preview.layer.cornerRadius = 13
+        preview.backgroundColor = ink
+        preview.contentMode = .scaleAspectFit
+        preview.isHidden = true
+        let height = preview.heightAnchor.constraint(equalToConstant: 165)
+        height.priority = .defaultHigh
+        height.isActive = true
         angle.placeholder = "What caught your eye? (optional)"
         angle.borderStyle = .roundedRect
-        angle.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        angle.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        angle.returnKeyType = .done
+        angle.addTarget(self, action: #selector(endTyping), for: .editingDidEndOnExit)
         save.configuration = .filled()
         save.setTitle("Save idea", for: .normal)
-        save.tintColor = UIColor(red: 0.11, green: 0.1, blue: 0.09, alpha: 1)
-        save.heightAnchor.constraint(equalToConstant: 54).isActive = true
+        save.tintColor = ink
+        save.heightAnchor.constraint(equalToConstant: 52).isActive = true
         save.isEnabled = false
         save.addTarget(self, action: #selector(commit), for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [bar, headline, hint, angle, save])
-        stack.spacing = 20
+        choose.configuration = .tinted()
+        choose.setTitle("Add video from Photos", for: .normal)
+        choose.tintColor = red
+        choose.isHidden = true
+        choose.addTarget(self, action: #selector(pick), for: .touchUpInside)
+        let stack = UIStackView(arrangedSubviews: [bar, headline, preview, hint, choose, angle, save])
+        stack.spacing = 14
         stack.axis = .vertical
-        view.addSubview(stack)
+        let scroll = UIScrollView()
+        scroll.keyboardDismissMode = .interactive
+        view.addSubview(scroll)
+        scroll.addSubview(stack)
+        scroll.translatesAutoresizingMaskIntoConstraints = false
         stack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 22),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -22),
-            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 20),
+            scroll.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor),
+            stack.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 22),
+            stack.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -22),
+            stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -44),
+            stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 18),
+            stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -18),
         ])
-        preferredContentSize = CGSize(width: 390, height: 390)
+        preferredContentSize = CGSize(width: 390, height: 510)
         do {
             disk = try Notebook.local()
             receive()
         } catch { hint.text = error.localizedDescription }
     }
+
+    @objc private func endTyping() { angle.resignFirstResponder() }
     private func receive() {
         let items = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
         let providers = items.flatMap { $0.attachments ?? [] }
         let fallback = items.compactMap { $0.attributedContentText?.string }.joined(separator: " ")
-        if let movie = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.movie.identifier) }),
-            let disk
-        {
-            let id = item.id
-            movie.loadFileRepresentation(forTypeIdentifier: UTType.movie.identifier) { [weak self] url, error in
-                do {
-                    guard let url else {
-                        throw error ?? PaperError("This app didn’t provide a movie. Share a link instead.")
-                    }
-                    let name = try disk.addMovie(url, to: id)
-                    DispatchQueue.main.async {
-                        guard let self, !self.cancelled else {
-                            try? FileManager.default.removeItem(at: disk.folder(id))
-                            return
-                        }
-                        self.item.reference = name
-                        self.hint.text = "Video file · A copy stays on this phone."
-                        self.save.isEnabled = true
-                    }
-                } catch { DispatchQueue.main.async { self?.hint.text = error.localizedDescription } }
-            }
-            return
-        }
+        let movie = providers.first { $0.hasItemConformingToTypeIdentifier(UTType.movie.identifier) }
         for type in [UTType.url, UTType.plainText, UTType.text] {
-            if let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type.identifier) }) {
+            if let provider = providers.first(where: {
+                $0 !== movie && $0.hasItemConformingToTypeIdentifier(type.identifier)
+            }) {
                 provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { [weak self] value, _ in
                     var text =
                         (value as? URL)?.absoluteString ?? (value as? String) ?? (value as? NSAttributedString)?
                         .string ?? fallback
-                    if let data = value as? Data { text = String(data: data, encoding: .utf8) ?? fallback }
-                    let payload = text
-                    DispatchQueue.main.async { self?.show(payload) }
+                    if let data = value as? Data, data.count < 512000 {
+                        text = String(data: data, encoding: .utf8) ?? fallback
+                    }
+                    let payload = text.hasPrefix("file:") ? fallback : text
+                    DispatchQueue.main.async { self?.handle(payload, movie: movie) }
                 }
                 return
             }
         }
-        show(fallback)
+        handle(fallback, movie: movie)
     }
-    private func show(_ text: String) {
-        guard !text.isEmpty, text.utf8.count < 512_000 else {
-            hint.text = "Share a link, text, or a short video."
+    private func handle(_ text: String, movie: NSItemProvider?) {
+        guard !cancelled else { return }
+        if text.utf8.count < 512000 { item = Idea.fromShare(text) }
+        if let movie { importVideo(movie) } else { showLink() }
+    }
+    private func showLink(error: String? = nil) {
+        spinner.stopAnimating()
+        let hasLink = !item.source.isEmpty
+        let hasContent = hasLink || !item.notes.isEmpty
+        choose.isHidden = false
+        save.isEnabled = hasContent
+        save.setTitle(hasLink ? "Save link" : "Save idea", for: .normal)
+        headline.text = hasLink ? "Save a link or add a video" : "Save to notebook"
+        if let error {
+            hint.text = error
             return
         }
-        item = Idea.fromShare(text)
         if let url = Idea.link(item.source) {
-            hint.text =
-                (Idea.instagram(url) ? "Instagram" : "Web") + " link · Video stays at the source.\n" + item.source
+            let source = Idea.instagram(url) ? "Instagram" : "The app"
+            hint.text = source + " shared only a link. Add a copy from Photos to watch offline.\n" + item.source
         } else {
-            hint.text = item.notes
+            hint.text = hasContent ? item.notes : "Choose a video to save a local copy."
         }
-        save.isEnabled = true
+    }
+    @objc private func pick() {
+        endTyping()
+        let picker = VideoImport.picker()
+        picker.delegate = self
+        present(picker, animated: true)
+    }
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        if let result = results.first { importVideo(result.itemProvider) }
+    }
+    private func importVideo(_ provider: NSItemProvider) {
+        // Keep previews out of the shared notebook until the user explicitly saves.
+        guard disk != nil, !cancelled else { return }
+        let scratch: Notebook
+        do {
+            scratch = try Notebook(root: FileManager.default.temporaryDirectory)
+            staged = scratch
+        } catch {
+            showLink(error: error.localizedDescription)
+            return
+        }
+        headline.text = "Getting your video…"
+        hint.text = "Preparing a private copy for your notebook."
+        spinner.startAnimating()
+        save.isEnabled = false
+        choose.isHidden = true
+        let id = item.id
+        work = Task { @MainActor [weak self] in
+            do {
+                let name = try await VideoImport.receive(provider, disk: scratch, id: id)
+                guard let self, !self.cancelled else {
+                    try? FileManager.default.removeItem(at: scratch.folder(id))
+                    return
+                }
+                self.item.reference = name
+                self.spinner.stopAnimating()
+                self.headline.text = "Save video"
+                self.hint.text =
+                    self.item.source.isEmpty
+                    ? "Keep a copy in First Draft for offline playback."
+                    : "Keep the video and its source link together."
+                self.save.setTitle("Save video", for: .normal)
+                self.save.isEnabled = true
+                if let image = await VideoImport.thumbnail(scratch.media(self.item, name)), !self.cancelled {
+                    self.preview.image = image
+                    self.preview.isHidden = false
+                }
+            } catch { if let self, !self.cancelled { self.showLink(error: error.localizedDescription) } }
+        }
     }
     @objc private func commit() {
+        guard let disk, save.isEnabled, !committed, !cancelled else { return }
         do {
-            guard let disk, !cancelled, !committed else { return }
             item.title = (angle.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if let staged, item.reference != nil {
+                try FileManager.default.moveItem(at: staged.folder(item.id), to: disk.folder(item.id))
+                self.staged = nil
+            }
             try disk.save(item)
             committed = true
             save.isEnabled = false
@@ -126,7 +207,8 @@ final class ShareController: UIViewController {
     }
     @objc private func cancel() {
         cancelled = true
-        if !committed && item.reference != nil { try? disk?.remove(item) }
+        work?.cancel()
+        if !committed, item.reference != nil { try? (staged ?? disk)?.remove(item) }
         extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
     }
 }

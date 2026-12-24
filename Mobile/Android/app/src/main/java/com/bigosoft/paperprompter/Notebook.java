@@ -6,6 +6,7 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.*;
 import android.speech.*;
@@ -31,6 +32,140 @@ public final class Notebook extends Activity implements RecognitionListener {
   private SpeechRecognizer speech;
   private Button speak;
   private byte[] exporting;
+  private volatile boolean copying;
+  private volatile long importSequence;
+  private AlertDialog importStatus;
+
+  private File movie(JSONObject idea) {
+    // Use only our generated ID, never a filename supplied by the sender.
+    return new File(getFilesDir(), UUID.fromString(idea.optString("id")) + ".video");
+  }
+
+  private void playVideo(File file) {
+    VideoView view = new VideoView(this);
+    MediaController controls = new MediaController(this);
+    view.setMediaController(controls);
+    AlertDialog player =
+        new AlertDialog.Builder(this).setView(view).setNegativeButton("Done", null).create();
+    player.setOnDismissListener(d -> view.stopPlayback());
+    view.setOnErrorListener((v, w, e) -> {
+      player.dismiss();
+      toast("This phone couldn’t play that format.");
+      return true;
+    });
+    player.show();
+    view.setMinimumHeight(dp(280));
+    view.setVideoPath(file.getAbsolutePath());
+    view.start();
+  }
+
+  private void askToSaveVideo(Uri sourceUri, boolean fromShare) {
+    if (sourceUri == null || !"content".equals(sourceUri.getScheme())
+        || sourceUri.getAuthority() == null) {
+      toast("Share the actual video from your gallery or Files.");
+      return;
+    }
+    new AlertDialog.Builder(this)
+        .setTitle("Save video in First Draft?")
+        .setMessage("Keep an offline copy on this phone. Videos can be up to 500 MB.")
+        .setPositiveButton("Save video", (d, i) -> importVideo(sourceUri))
+        .setNegativeButton("Cancel",
+            (d, i) -> {
+              if (fromShare)
+                home();
+            })
+        .setOnCancelListener(d -> {
+          if (fromShare)
+            home();
+        })
+        .show();
+  }
+
+  private void importVideo(Uri uri) {
+    if (copying || item == null || movie(item).exists())
+      return;
+    final long sequence = ++importSequence;
+    final JSONObject draft = item;
+    final File destination = movie(draft);
+    copying = true;
+    importStatus = new AlertDialog.Builder(this)
+                       .setTitle("Saving video…")
+                       .setView(new ProgressBar(this))
+                       .setCancelable(false)
+                       .setNegativeButton("Cancel", (d, i) -> copying = false)
+                       .show();
+    new Thread(() -> {
+      File temp = null;
+      try {
+        String mime = getContentResolver().getType(uri);
+        if (mime != null && !mime.startsWith("video/") && !"application/octet-stream".equals(mime))
+          throw new IOException();
+        temp = File.createTempFile("import-", ".partial", getCacheDir());
+        try (InputStream in = getContentResolver().openInputStream(uri);
+            FileOutputStream out = new FileOutputStream(temp)) {
+          if (in == null)
+            throw new IOException();
+          byte[] buf = new byte[65536];
+          long count = 0;
+          for (int n; (n = in.read(buf)) != -1;) {
+            if (!copying || importSequence != sequence || Thread.interrupted())
+              throw new InterruptedIOException();
+            count += n;
+            if (count > 500000000L)
+              throw new IOException();
+            out.write(buf, 0, n);
+          }
+          if (count == 0)
+            throw new IOException();
+          out.getFD().sync();
+        }
+        try (MediaMetadataRetriever video = new MediaMetadataRetriever()) {
+          video.setDataSource(temp.getAbsolutePath());
+          if (!"yes".equals(video.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO)))
+            throw new IOException();
+        }
+        File copy = temp;
+        runOnUiThread(() -> {
+          if (!copying || importSequence != sequence || item != draft || isDestroyed()
+              || isFinishing()) {
+            copy.delete();
+            return;
+          }
+          copying = false;
+          importStatus.dismiss();
+          if (destination.exists() || !copy.renameTo(destination)) {
+            copy.delete();
+            toast("Couldn’t store video. Check available space.");
+            return;
+          }
+          dirty = true;
+          if (!save()) {
+            destination.delete();
+            return;
+          }
+          edit(draft);
+          toast("Video saved for offline playback.");
+        });
+      } catch (Exception error) {
+        if (temp != null)
+          temp.delete();
+        runOnUiThread(() -> {
+          if (!copying || importSequence != sequence || item != draft || isDestroyed())
+            return;
+          copying = false;
+          importStatus.dismiss();
+          toast("Couldn’t save this video. Choose a playable file up to 500 MB.");
+        });
+      }
+    }, "video-import").start();
+  }
+  @Override
+  protected void onDestroy() {
+    copying = false;
+    if (importStatus != null)
+      importStatus.dismiss();
+    super.onDestroy();
+  }
   private final Handler loop = new Handler(Looper.getMainLooper());
   private final Runnable flush = () -> save();
   private long lastFrame;
@@ -263,6 +398,10 @@ public final class Notebook extends Activity implements RecognitionListener {
   }
   protected void onNewIntent(Intent i) {
     super.onNewIntent(i);
+    if (copying) {
+      toast("Finish the current video before sharing another.");
+      return;
+    }
     if (save())
       receive(i);
   }
@@ -271,13 +410,27 @@ public final class Notebook extends Activity implements RecognitionListener {
     playing = false;
     reading = false;
     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
-    if (!Intent.ACTION_SEND.equals(intent.getAction()) || shared == null
-        || shared.length() > 512000) {
+    if (!Intent.ACTION_SEND.equals(intent.getAction())) {
       home();
       return;
     }
-    String text = shared.toString().trim();
+    CharSequence shared = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+    Uri video = null;
+    if (intent.getType() != null && intent.getType().startsWith("video/")) {
+      Object stream = Build.VERSION.SDK_INT >= 33
+          ? intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+          : intent.getParcelableExtra(Intent.EXTRA_STREAM);
+      if (stream instanceof Uri)
+        video = (Uri) stream;
+      if (video == null && intent.getClipData() != null && intent.getClipData().getItemCount() > 0)
+        video = intent.getClipData().getItemAt(0).getUri();
+    }
+    String text = shared == null || shared.length() > 512000 ? "" : shared.toString().trim();
+    if (video == null && text.isEmpty()) {
+      home();
+      toast("No file was shared. Try sharing the video from your gallery.");
+      return;
+    }
     item = fresh();
     Matcher match = Pattern.compile("(?i)https?://[^\\s<>]+").matcher(text);
     if (match.find() && validLink(match.group())) {
@@ -296,6 +449,10 @@ public final class Notebook extends Activity implements RecognitionListener {
     }
     put("notes", text);
     edit(item);
+    if (video != null) {
+      askToSaveVideo(video, true);
+      return;
+    }
     dirty = true;
     save();
   }
@@ -305,7 +462,7 @@ public final class Notebook extends Activity implements RecognitionListener {
       if (!s.isEmpty())
         return s.split("\n", 2)[0];
     }
-    return "Untitled idea";
+    return movie(o).isFile() ? "Saved video" : "Untitled idea";
   }
   private void home() {
     stopVoice();
@@ -335,7 +492,7 @@ public final class Notebook extends Activity implements RecognitionListener {
       for (File f : files) try {
           JSONObject idea = decode(new AtomicFile(f).openRead());
           idea.put("id", UUID.fromString(f.getName().replace(".json", "")).toString());
-          TextView card = label(name(idea), 22, ink);
+          TextView card = label((movie(idea).isFile() ? "▶  " : "") + name(idea), 22, ink);
           card.setBackground(bg(sheet));
           card.setMinHeight(dp(72));
           card.setMaxLines(3);
@@ -398,6 +555,18 @@ public final class Notebook extends Activity implements RecognitionListener {
         toast("No browser available.");
       }
     });
+    if (movie(idea).isFile()) {
+      button(body, "▶  Play saved video", ink, paper, () -> playVideo(movie(idea)));
+    } else {
+      if (!item.optString("source").isEmpty())
+        label("Link only. Add your own copy for offline playback.", 15, pencil);
+      button(body, "Add video from device", sheet, ink,
+          ()
+              -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                            .setType("video/*")
+                                            .addCategory(Intent.CATEGORY_OPENABLE),
+                  3));
+    }
     label("What’s your take?", 23, ink);
     notes = field("Speak or write a note", "notes", 4);
     script = null;
@@ -455,12 +624,14 @@ public final class Notebook extends Activity implements RecognitionListener {
     button(body, "Delete idea", paper, red,
         ()
             -> new AlertDialog.Builder(this)
-                .setMessage("Delete this idea?")
+                .setMessage("Delete this idea and its saved video?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete",
                     (d, i) -> {
                       loop.removeCallbacks(flush);
                       new AtomicFile(file()).delete();
+                      if (movie(item).exists())
+                        movie(item).delete();
                       home();
                     })
                 .show());
@@ -482,6 +653,10 @@ public final class Notebook extends Activity implements RecognitionListener {
     if (result != RESULT_OK || data == null || data.getData() == null)
       return;
     try {
+      if (request == 3 && item != null) {
+        askToSaveVideo(data.getData(), false);
+        return;
+      }
       if (request == 1) {
         JSONObject imported = decode(getContentResolver().openInputStream(data.getData()));
         if (!validLink(imported.optString("source")))

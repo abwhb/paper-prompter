@@ -84,10 +84,10 @@ struct Home: View {
     @State var help = false
     @State var queuedURL: URL?
     @State var capturing = false
-    let filters = ["All", "Ideas", "Scripts", "Filmed"]
+    let filters = ["All", "Videos", "Ideas", "Scripts", "Filmed"]
     var visible: [Idea] {
         book.ideas.filter { i in
-            (filter == "All" || filter == i.stage + "s" || filter == i.stage)
+            (filter == "All" || (filter == "Videos" && i.reference != nil) || filter == i.stage + "s" || filter == i.stage)
                 && (query.isEmpty
                     || [i.title, i.notes, i.script, i.source].joined(separator: " ")
                         .localizedCaseInsensitiveContains(query))
@@ -160,7 +160,7 @@ struct Home: View {
                 ).padding(.horizontal, 20)
             }
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .firstTextBaseline) {
                         Text("Notebook").font(.system(size: 41, weight: .heavy, design: .rounded)).tracking(-1.8)
                         Spacer()
@@ -189,7 +189,7 @@ struct Home: View {
                         Button {
                             start(idea)
                         } label: {
-                            IdeaRow(item: idea)
+                            IdeaRow(item: idea, disk: book.disk)
                         }.buttonStyle(.plain)
                             .contextMenu {
                                 Button(idea.pinned ? "Unpin" : "Pin to top", systemImage: "pin") {
@@ -269,7 +269,7 @@ struct Home: View {
                     Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot)
                 }
                 Text("What’s your\ntake?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
-                Text("Save a link, say what caught your eye, then read your own words to camera.").foregroundStyle(
+                Text("Save a video or link, say what caught your eye, then read your own words to camera.").foregroundStyle(
                     Color.pencil
                 ).fixedSize(horizontal: false, vertical: true)
                 Divider()
@@ -295,7 +295,7 @@ struct Home: View {
                         Color.sheet, in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Save from Instagram").font(.headline)
-                        Text("Add First Draft to Share").font(.subheadline).foregroundStyle(Color.pencil)
+                        Text("More → Edit → Favorites").font(.subheadline).foregroundStyle(Color.pencil)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
@@ -306,6 +306,7 @@ struct Home: View {
 }
 struct IdeaRow: View {
     let item: Idea
+    let disk: Notebook?
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -316,7 +317,17 @@ struct IdeaRow: View {
                 Text(Date(timeIntervalSince1970: item.modified), format: .dateTime.day().month()).font(.caption)
                     .foregroundStyle(Color.pencil)
             }
-            Text(item.label).font(.system(size: 25, weight: .bold, design: .serif)).lineLimit(2)
+            HStack(spacing: 12) {
+                if let name = item.reference, let disk {
+                    ReferencePreview(url: disk.media(item, name))
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(item.label).font(.system(size: 25, weight: .bold, design: .serif)).lineLimit(2)
+                    if item.reference != nil {
+                        Text("Saved video").font(.caption.bold()).foregroundStyle(Color.redInk)
+                    }
+                }
+            }
             if !item.notes.isEmpty && item.label != item.notes {
                 Text(item.notes).lineLimit(2).foregroundStyle(Color.pencil)
             }
@@ -325,7 +336,6 @@ struct IdeaRow: View {
                     Label(Idea.instagram(url) ? "Instagram" : (url.host ?? "Link"), systemImage: "link").lineLimit(
                         1)
                 }
-                if item.reference != nil { Image(systemName: "film") }
                 if !item.voice.isEmpty { Label("\(item.voice.count)", systemImage: "waveform") }
                 if !item.shots.isEmpty {
                     Label("\(item.shots.filter(\.done).count)/\(item.shots.count)", systemImage: "checkmark.circle")
@@ -345,7 +355,7 @@ struct Help: View {
             List {
                 Section("From Instagram") {
                     Text(
-                        "On a Reel, tap Share and open the system share sheet. Choose First Draft under More. Save the link and a thought. If it’s missing, copy the link and paste it into a new idea. A link needs the original post to stay available."
+                        "On a Reel, tap Share and open the system share sheet. In the apps row, tap More, then Edit to add First Draft to Favorites. When you see Save video, a copy stays on your phone. If Instagram only sends a link, use Add video from Photos to attach a video you have permission to save. You can also share a video directly from Photos or Files."
                     )
                 }
                 Section("Local by default") {

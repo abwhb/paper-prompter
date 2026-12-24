@@ -187,17 +187,91 @@ struct Notebook {
         precondition(Self.validName(name))
         return folder(idea.id).appendingPathComponent(name)
     }
-    func addMovie(_ input: URL, to id: UUID) throws -> String {
-        let ext = input.pathExtension.lowercased()
+    func addMovie(_ input: URL, to id: UUID, suggestedExtension: String? = nil) throws -> String {
+        guard input.isFileURL else { throw PaperError("Choose a local video file.") }
+        let ext = input.pathExtension.isEmpty ? suggestedExtension ?? "" : input.pathExtension.lowercased()
         guard ["mov", "mp4", "m4v"].contains(ext) else { throw PaperError("Choose an MP4, MOV or M4V video.") }
-        let attrs = try input.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-        guard attrs.isRegularFile == true, let bytes = attrs.fileSize, bytes > 0, bytes <= 500_000_000 else {
+        // The sender may reuse a URL. Foundation caches URL resource values across reads.
+        let files = FileManager.default
+        func size(_ url: URL) throws -> Int64 {
+            let attrs = try files.attributesOfItem(atPath: url.path)
+            guard attrs[.type] as? FileAttributeType == .typeRegular,
+                let bytes = (attrs[.size] as? NSNumber)?.int64Value else {
+                throw PaperError("Choose a local video file.")
+            }
+            return bytes
+        }
+        let bytes = try size(input)
+        guard bytes > 0, bytes <= 500_000_000 else {
             throw PaperError("Choose a video up to 500 MB.")
         }
         let name = UUID().uuidString + "." + ext
         let dir = folder(id)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try FileManager.default.copyItem(at: input, to: dir.appendingPathComponent(name))
+        let target = dir.appendingPathComponent(name)
+        do {
+            try files.copyItem(at: input, to: target)
+            guard try size(target) == bytes else { throw PaperError("Video changed while saving. Please try again.") }
+        } catch {
+            try? files.removeItem(at: target)
+            throw error
+        }
         return name
     }
 }
+
+#if os(iOS)
+    import AVFoundation
+    import PhotosUI
+    import UniformTypeIdentifiers
+
+    enum VideoImport {
+        static func picker() -> PHPickerViewController {
+            var config = PHPickerConfiguration()
+            config.filter = .videos
+            config.selectionLimit = 1
+            config.preferredAssetRepresentationMode = .current
+            return PHPickerViewController(configuration: config)
+        }
+
+        static func receive(_ provider: NSItemProvider, disk: Notebook, id: UUID) async throws -> String {
+            let type =
+                provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+                .first { $0.conforms(to: .movie) } ?? .movie
+            // Provider URLs expire as the completion handler returns. Only keep a private file copy.
+            let name: String = try await withCheckedThrowingContinuation { continuation in
+                provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
+                    do {
+                        guard let url else {
+                            throw error ?? PaperError("No file was shared. Choose a video from Photos.")
+                        }
+                        let saved = try disk.addMovie(
+                            url, to: id, suggestedExtension: type.preferredFilenameExtension)
+                        continuation.resume(returning: saved)
+                    } catch { continuation.resume(throwing: error) }
+                }
+            }
+            let file = disk.folder(id).appendingPathComponent(name)
+            do {
+                try Task.checkCancellation()
+                let asset = AVURLAsset(url: file)
+                let tracks = try await asset.loadTracks(withMediaType: .video)
+                guard !tracks.isEmpty, try await asset.load(.isPlayable) else {
+                    throw PaperError("This video can’t play on this iPhone.")
+                }
+                try Task.checkCancellation()
+                return name
+            } catch {
+                try? FileManager.default.removeItem(at: file)
+                throw error
+            }
+        }
+        static func thumbnail(_ url: URL) async -> UIImage? {
+            let image = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            image.appliesPreferredTrackTransform = true
+            image.maximumSize = CGSize(width: 550, height: 550)
+            guard let still = try? await image.image(at: .zero) else { return nil }
+            return UIImage(cgImage: still.image)
+        }
+    }
+#endif

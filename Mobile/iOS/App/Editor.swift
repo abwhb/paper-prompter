@@ -1,4 +1,5 @@
 import AVKit
+import PhotosUI
 import Speech
 import SwiftUI
 
@@ -26,6 +27,8 @@ struct Editor: View {
     @State private var task = ""
     @State private var message = ""
     @State private var status = ""
+    @State private var showPicker = false
+    @State private var copying = false
     @State private var transfer: SendItem?
     @State private var playback: SendItem?
     @State private var proposal = ""
@@ -45,7 +48,7 @@ struct Editor: View {
                 } label: {
                     Image(systemName: "chevron.left").font(.headline)
                     Text("Notebook")
-                }.disabled(voice.busy)
+                }.disabled(voice.busy || copying)
                 Spacer()
                 Text(status).font(.caption).foregroundStyle(Color.pencil)
                 Button {
@@ -123,6 +126,12 @@ struct Editor: View {
             } message: {
                 Text(message)
             }
+            .sheet(isPresented: $showPicker) {
+                SelectMovie { provider in
+                    showPicker = false
+                    if let provider { attach(provider) }
+                }
+            }
             .sheet(item: $playback) { item in PlayerSheet(url: item.url) }
             .sheet(item: $transfer) { item in SendSheet(url: item.url) }
             .sheet(isPresented: $sharing) { shareMenu.presentationDetents([.medium, .large]) }
@@ -135,6 +144,21 @@ struct Editor: View {
                 }
             }
     }
+    private func attach(_ provider: NSItemProvider) {
+        guard !copying, idea.reference == nil else { return }
+        copying = true
+        Task { @MainActor in
+            defer { copying = false }
+            do {
+                let name = try await VideoImport.receive(provider, disk: disk, id: idea.id)
+                idea.reference = name
+                if !persist() {
+                    idea.reference = nil
+                    try? FileManager.default.removeItem(at: disk.media(idea, name))
+                }
+            } catch { message = error.localizedDescription }
+        }
+    }
     @ViewBuilder var notes: some View {
         VStack(alignment: .leading, spacing: 10) {
             Caption("Reference")
@@ -146,16 +170,46 @@ struct Editor: View {
                     Link(destination: link) { Image(systemName: "arrow.up.right.square").font(.title2) }
                 }
             }.padding(14).background(Color.sheet, in: RoundedRectangle(cornerRadius: 13))
-            if let link = Idea.link(idea.source) {
+            if let link = Idea.link(idea.source), idea.reference == nil {
                 Text(
                     Idea.instagram(link)
                         ? "Instagram · Link saved, video stays on Instagram."
                         : "Link only · Opens in the original app or browser."
                 ).font(.caption).foregroundStyle(Color.pencil)
-            } else if !idea.source.isEmpty {
+            } else if !idea.source.isEmpty && Idea.link(idea.source) == nil {
                 Text("Use a full http or https link.").font(.caption).foregroundStyle(Color.redInk)
             }
-            if let file = idea.reference { mediaRow(file, label: "Reference video") }
+            if let file = idea.reference {
+                let url = disk.media(idea, file)
+                HStack(spacing: 14) {
+                    Button {
+                        playback = SendItem(url: url)
+                    } label: {
+                        ReferencePreview(url: url)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Play video").font(.headline)
+                            Text("Saved on this iPhone").font(.caption).foregroundStyle(Color.pencil)
+                        }
+                    }.buttonStyle(.plain).accessibilityLabel("Play saved video").disabled(voice.busy)
+                    Spacer()
+                    Button {
+                        transfer = SendItem(url: url)
+                    } label: {
+                        Image(systemName: "square.and.arrow.up").frame(width: 38, height: 44)
+                    }
+                    .accessibilityLabel("Share saved video")
+                }.pageCard()
+            } else if copying {
+                ProgressView("Saving video on this iPhone…")
+            } else {
+                Button {
+                    typing = false
+                    showPicker = true
+                } label: {
+                    Label("Add video from Photos", systemImage: "video.badge.plus")
+                        .font(.subheadline.bold()).frame(minHeight: 44)
+                }.disabled(voice.busy)
+            }
         }
         VStack(alignment: .leading, spacing: 10) {
             Caption("What’s your take?")
@@ -182,7 +236,7 @@ struct Editor: View {
                         Button(Locale.current.localizedString(forIdentifier: id) ?? id) { language = id }
                     }
                 } label: {
-                    Label(language.replacingOccurrences(of: "_", with: "-"), systemImage: "globe").font(
+                    Label(language.prefix { $0 != "@" }.replacingOccurrences(of: "_", with: "-"), systemImage: "globe").font(
                         .caption.bold())
                 }.disabled(voice.busy)
             }
@@ -414,5 +468,47 @@ struct Editor: View {
 struct PlayerSheet: View {
     @State var player: AVPlayer
     init(url: URL) { _player = State(initialValue: AVPlayer(url: url)) }
-    var body: some View { VideoPlayer(player: player).onDisappear { player.pause() } }
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button("Done") { dismiss() }.font(.headline).foregroundStyle(.white)
+                    .frame(minWidth: 60, minHeight: 48).accessibilityIdentifier("Close playback")
+            }.padding(.horizontal)
+            VideoPlayer(player: player).onAppear { player.play() }.onDisappear { player.pause() }
+        }.background(Color.black.ignoresSafeArea())
+    }
+}
+
+struct SelectMovie: UIViewControllerRepresentable {
+    let receive: (NSItemProvider?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(receive: receive) }
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        let picker = VideoImport.picker()
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: PHPickerViewController, context: Context) {}
+    final class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let receive: (NSItemProvider?) -> Void
+        init(receive: @escaping (NSItemProvider?) -> Void) { self.receive = receive }
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            receive(results.first?.itemProvider)
+        }
+    }
+}
+struct ReferencePreview: View {
+    let url: URL
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack {
+            Color.ink
+            if let image { Image(uiImage: image).resizable().scaledToFill() }
+        }
+        .frame(width: 62, height: 76).clipShape(RoundedRectangle(cornerRadius: 11))
+        .overlay { Image(systemName: "play.circle.fill").font(.title).foregroundStyle(.white).shadow(radius: 5) }
+        .task(id: url) { image = await VideoImport.thumbnail(url) }
+        .accessibilityHidden(true)
+    }
 }
