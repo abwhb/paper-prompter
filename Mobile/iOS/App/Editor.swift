@@ -126,7 +126,7 @@ struct Editor: View {
                 voice.transcribe(disk.media(idea, name), locale: language) { appendNote($0) }
             }
             .alert(
-                "First Draft", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })
+                "Someplace", isPresented: Binding(get: { !message.isEmpty }, set: { if !$0 { message = "" } })
             ) {
                 Button("OK") {}
             } message: {

@@ -70,11 +70,11 @@ final class FlowTests: XCTestCase {
             host.launchArguments = [kind]
             host.launch()
             let target = host.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS %@", "First Draft")
+                NSPredicate(format: "label CONTAINS %@", "Someplace")
             ).firstMatch
             guard target.waitForExistence(timeout: 6) else {
                 print(host.debugDescription)
-                XCTFail("Missing First Draft")
+                XCTFail("Missing Someplace")
                 return
             }
             let menu = XCTAttachment(screenshot: host.screenshot())

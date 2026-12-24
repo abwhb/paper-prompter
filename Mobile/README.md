@@ -1,8 +1,10 @@
-# First Draft
+# Someplace
 
-Keep a thought before it gets away. Write a sticky note, record a voice memo or save a video you want to learn from. When you’re ready to film, turn your idea into a script and shot list. Free, MIT licensed, no account or hosted database.
+Someplace is a free, open-source notebook for creators. Save a Reel alongside the reason you liked it. Jot down a thought or leave yourself a voice note. When you’re ready to film, turn your notes into a script and read it to camera.
 
-![First Draft on an iPhone simulator showing the notebook, script editor and rehearsal view](Brand/Preview.png)
+Your notebook lives on your phone. No account required. [MIT license](../LICENSE).
+
+![Someplace on an iPhone simulator showing the notebook, script editor and rehearsal view](Brand/Preview.png)
 
 [Try a sample idea](Examples/first-take.paper.json) · [iPhone source](iOS/) · [Android source](Android/) · [Mac app](../)
 
@@ -14,15 +16,23 @@ Record up to three minutes at a time. When you stop, the app saves the recording
 
 Both apps include [multilingual Whisper Base](https://github.com/openai/whisper) in a [60 MB quantized file](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base-q5_1.bin) and run it on the CPU with [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6). There is no first-run download, speech API, account or usage fee. Whisper transcribes speech. It does not write or rewrite scripts. Accuracy varies by language, recording conditions and speaker. [Licenses](Offline/model/NOTICES.txt).
 
-## Save a video on iPhone
+## Save a Reel and remember why
 
-1. In Photos or Files, select one video and tap **Share → First Draft**. If you don’t see the icon, swipe to the end of the apps row and choose **More → Edit**. Add First Draft to Favorites.
-2. Check the preview, add a thought if you like and tap **Save video**. Open **Notebook → Videos** to play it offline. The copy stays in First Draft if you delete the original.
-3. For a Reel, open Instagram’s system share sheet and choose **First Draft**. When Instagram sends just a URL, tap **Save link** to bookmark it or **Add video from Photos** to pair it with a copy you have permission to use. If you only see **Copy link**, choose **New idea → Add a link or video** and paste it there. You can attach a video later from the Notes tab.
+1. On a Reel, tap **Share** and open the iPhone share sheet. Choose **Someplace**. If it’s missing, swipe to the end of the apps row and use **More → Edit** to add Someplace to Favorites.
+2. If Instagram sends a URL, write what caught your eye and tap **Save link**. To leave yourself a voice note instead, open the saved idea in Someplace and tap **Speak**. Your transcript appears in the same note.
+3. If Instagram only offers **Copy link**, paste it into **New idea → Add a link or video** in Someplace.
 
-A bookmark still needs access to the original post. Only the **Saved video** label means there’s an offline copy. The iPhone app accepts one playable MOV, MP4 or M4V up to 500 MB. When the sender includes both a file and a link, First Draft keeps them together.
+A bookmark needs access to the original post. To keep an offline copy, tap **Add video from Photos** and pick a clip you have permission to use. You can also attach it later from the Notes tab.
 
-![iPhone simulator sharing a four-second test video, confirming the save and opening the saved copy](Brand/Share.png)
+![iPhone simulator showing a test link shared to Someplace, the link preview and a saved note about a camera cut](Brand/Share.png)
+
+## Keep a video offline on iPhone
+
+In Photos or Files, select one playable MOV, MP4 or M4V up to 500 MB. Tap **Share → Someplace**, check the preview and tap **Save video**. When the sender provides both a file and a link, Someplace keeps them together.
+
+Open **Notebook → Videos** to play the local copy. Deleting the original in Photos leaves the saved copy in Someplace.
+
+![iPhone simulator showing a sample video shared to Someplace, a preview and an offline copy in the notebook](Brand/Offline.png)
 
 ## Go from idea to script
 
@@ -37,9 +47,9 @@ A bookmark still needs access to the original post. Only the **Saved video** lab
 - Voice notes and their transcripts stay on the device. You can cancel transcription on iPhone and retry from the saved recording. Deleting an idea also removes its saved media.
 - **Work with an agent** makes a brief you can inspect before copying. An agent can see only what you choose to give it through this workflow. Paste a proposed draft and save it as a separate script to keep both versions.
 
-## Updating from Paper Prompter
+## Updating an earlier build
 
-First Draft is the new name of the mobile app. The app identifiers, shared folder, and `.paper.json` format stay the same. Install the update over your previous version to keep local ideas and recordings. Keep using [Paper Prompter on Mac](../) for desktop recording. The Xcode project and scheme retain their original internal names.
+Someplace replaces the earlier First Draft and Paper Prompter mobile builds. The app identifiers, shared folder, and `.paper.json` format stay the same. Install the update over your previous version to keep local ideas and recordings. Keep using [Paper Prompter on Mac](../) for desktop recording. The Xcode project and scheme retain their original internal names.
 
 ## Take an idea to another phone
 
@@ -74,6 +84,6 @@ swiftc Mobile/Core/Idea.swift Sources/Script.swift Mobile/Tests/main.swift -o /t
 
 Follow the [Android setup and test instructions](Android/README.md). Run `Mobile/Offline/prepare.sh android` before building with Gradle. This is a source preview for Android 12 and newer. Hardware testing is pending.
 
-In your gallery or Files, share a single video (up to 500 MB) to **First Draft** and confirm **Save video**. To pair a bookmark with a clip, share the link and tap **Add video from device**. Playback depends on the codecs your phone supports.
+In your gallery or Files, share a single video (up to 500 MB) to **Someplace** and confirm **Save video**. To pair a bookmark with a clip, share the link and tap **Add video from device**. Playback depends on the codecs your phone supports.
 
 Share text or a link, record and play back voice notes, build a shot list and rehearse with speed, type and mirror controls. **Save a copy** and **Import** exchange the same draft files as iPhone. **Share script** sends text and **Agent brief** prepares a request for a writing assistant. Recording a video through the prompter is currently available on iPhone only.

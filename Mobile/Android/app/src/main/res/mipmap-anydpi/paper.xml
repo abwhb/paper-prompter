@@ -1,5 +1,5 @@
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/brand"/>
     <foreground><inset android:drawable="@drawable/mark" android:inset="10%"/></foreground>
-    <monochrome><inset android:drawable="@drawable/folded_f" android:inset="10%"/></monochrome>
+    <monochrome><inset android:drawable="@drawable/folded_s" android:inset="10%"/></monochrome>
 </adaptive-icon>

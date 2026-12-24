@@ -77,7 +77,7 @@ public final class Notebook extends Activity {
       return;
     }
     new AlertDialog.Builder(this)
-        .setTitle("Save video in First Draft?")
+        .setTitle(getString(R.string.save_video, getString(R.string.app_name)))
         .setMessage("Keep an offline copy on this phone. Videos can be up to 500 MB.")
         .setPositiveButton("Save video", (d, i) -> importVideo(sourceUri))
         .setNegativeButton("Cancel",
@@ -509,8 +509,8 @@ public final class Notebook extends Activity {
     logo.setClipToOutline(true);
     header.addView(logo, dp(44), dp(44));
     TextView wordmark = new TextView(this);
-    wordmark.setText(R.string.wordmark);
-    wordmark.setTextSize(17);
+    wordmark.setText(R.string.app_name);
+    wordmark.setTextSize(23);
     wordmark.setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD));
     wordmark.setTextColor(ink);
     wordmark.setPadding(dp(10), 0, 0, 0);
@@ -535,10 +535,8 @@ public final class Notebook extends Activity {
         }
     }
     if (files == null || files.length == 0) {
-      label("What’s your take?", 30, ink).setTypeface(Typeface.SERIF, Typeface.BOLD);
-      label("Share a link to First Draft or start with a note. Dictate an angle, write a script "
-              + "and rehearse.",
-          18, pencil);
+      label(getString(R.string.welcome), 30, ink).setTypeface(Typeface.SERIF, Typeface.BOLD);
+      label(getString(R.string.welcome_body, getString(R.string.app_name)), 18, pencil);
     }
     LinearLayout bar = row(page);
     button(bar, "Import", sheet, ink,

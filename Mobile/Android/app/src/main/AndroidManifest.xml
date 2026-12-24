@@ -1,6 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
-    <application android:name=".NotebookApp" android:allowBackup="false" android:dataExtractionRules="@xml/data_rules" android:label="First Draft" android:icon="@mipmap/paper" android:theme="@style/PaperTheme">
+    <application android:name=".NotebookApp" android:allowBackup="false" android:dataExtractionRules="@xml/data_rules" android:label="@string/app_name" android:icon="@mipmap/paper" android:theme="@style/PaperTheme">
         <activity android:name=".Notebook" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

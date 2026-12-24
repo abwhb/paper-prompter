@@ -1,6 +1,9 @@
 <resources>
     <color name="brand">#F4472B</color>
-    <string name="wordmark">First\nDraft</string>
+    <string name="app_name">Someplace</string>
+    <string name="save_video">Save this video in %1$s?</string>
+    <string name="welcome">What’s on your mind?</string>
+    <string name="welcome_body">Jot down an idea or record a voice note. Your phone turns it into editable text offline.\n\nFound a video you like? Tap Share and choose %1$s to save the clip or link.</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="again">Play again</string>

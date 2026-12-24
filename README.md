@@ -8,7 +8,7 @@
 
 ## On your phone
 
-[First Draft for iPhone and Android](Mobile/) brings a notebook, shot list and rehearsal view together. Share a video for offline playback or save a Reel link, dictate your own angle and send the script to your Mac. Start with the [sample idea](Mobile/Examples/first-take.paper.json). Mobile builds are available from source.
+[Someplace for iPhone and Android](Mobile/) lets you save a Reel link or a video file, add a voice note transcribed on your phone and send a script to your Mac. Start with the [sample idea](Mobile/Examples/first-take.paper.json). Mobile builds are available from source.
 
 ## Try it before turning on a camera
 

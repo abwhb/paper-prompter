@@ -24,7 +24,7 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         close.addTarget(self, action: #selector(cancel), for: .touchUpInside)
         close.tintColor = red
         let brand = UILabel()
-        brand.text = "First Draft"
+        brand.text = "Someplace"
         brand.font = .systemFont(ofSize: 20, weight: .black)
         let mark = UIImageView(image: UIImage(named: "mark"))
         mark.layer.cornerRadius = 8
@@ -180,7 +180,7 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
                 self.headline.text = "Save video"
                 self.hint.text =
                     self.item.source.isEmpty
-                    ? "Keep a copy in First Draft for offline playback."
+                    ? "Keep a copy in Someplace for offline playback."
                     : "Keep the video and its source link together."
                 self.save.setTitle("Save video", for: .normal)
                 self.save.isEnabled = true

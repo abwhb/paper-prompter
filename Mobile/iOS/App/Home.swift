@@ -135,9 +135,10 @@ struct Home: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image("Mark").resizable().frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 10))
-                Text("First\nDraft").font(.system(size: 19, weight: .black, design: .rounded)).tracking(-0.7)
-                    .lineSpacing(-4).fixedSize()
+                Image("Mark").resizable().frame(width: 40, height: 40).clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                Text("Someplace").font(.system(size: 25, weight: .heavy, design: .rounded)).tracking(-1)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 Spacer()
                 Button {
                     search.toggle()
@@ -149,7 +150,7 @@ struct Home: View {
                     Button("Import idea, script or movie", systemImage: "square.and.arrow.down") {
                         importing = true
                     }
-                    Button("Using First Draft", systemImage: "questionmark.circle") { help = true }
+                    Button("Using Someplace", systemImage: "questionmark.circle") { help = true }
                 } label: {
                     Image(systemName: "ellipsis.circle").font(.title2).frame(width: 40, height: 44)
                 }.accessibilityLabel("More")
@@ -269,7 +270,7 @@ struct Home: View {
                     Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot)
                 }
                 Text("What’s on\nyour mind?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
-                Text("Jot down a thought, record a voice note or save a video. Turn any idea into a script when you’re ready.").foregroundStyle(
+                Text("Write it down, say it out loud or save a Reel with a note about why you liked it.").foregroundStyle(
                     Color.pencil
                 ).fixedSize(horizontal: false, vertical: true)
                 Divider()
@@ -295,7 +296,7 @@ struct Home: View {
                         Color.sheet, in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
                         Text("Save from Instagram").font(.headline)
-                        Text("More → Edit → Favorites").font(.subheadline).foregroundStyle(Color.pencil)
+                        Text("Share → Someplace").font(.subheadline).foregroundStyle(Color.pencil)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption)
@@ -355,7 +356,7 @@ struct Help: View {
             List {
                 Section("From Instagram") {
                     Text(
-                        "On a Reel, tap Share and open the system share sheet. In the apps row, tap More, then Edit to add First Draft to Favorites. When you see Save video, a copy stays on your phone. If Instagram only sends a link, use Add video from Photos to attach a video you have permission to save. You can also share a video directly from Photos or Files."
+                        "On a Reel, tap Share and open the system share sheet. In the apps row, tap More, then Edit to add Someplace to Favorites. When you see Save video, a copy stays on your phone. If Instagram only sends a link, use Add video from Photos to attach a video you have permission to save. You can also share a video directly from Photos or Files."
                     )
                 }
                 Section("Local by default") {
