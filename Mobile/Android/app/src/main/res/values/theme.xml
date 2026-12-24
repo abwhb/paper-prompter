@@ -1,0 +1,15 @@
+<resources>
+    <style name="PaperTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+    <color name="paper">#FFF5E1</color>
+    <color name="sheet">#FFFCF4</color>
+    <color name="ink">#1D1916</color>
+    <color name="accent">#B92A18</color>
+    <color name="gold">#FFC53A</color>
+    <color name="pencil">#6B6058</color>
+</resources>

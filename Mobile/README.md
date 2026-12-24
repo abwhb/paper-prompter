@@ -27,3 +27,9 @@ swiftc Mobile/Core/Idea.swift Sources/Script.swift Mobile/Tests/main.swift -o /t
 ```
 
 [Report a problem](https://github.com/abwhb/paper-prompter/issues) with your device, OS version and steps. Please leave out private links, scripts and recordings.
+
+## Android companion preview
+
+Open [Android](Android/) in Android Studio with JDK 17, SDK 36 and Build Tools 36.0.0 installed. From that directory run `./gradlew :app:assembleDebug` and use an Android 12 or newer device. This is a source preview. Hardware testing is pending.
+
+Share text or a link, write notes, dictate with a supported on-device speech service, build a shot list and rehearse with speed, type and mirror controls. **Save a copy** and **Import** exchange the same Paper files as iPhone. **Share script** sends text and **Agent brief** prepares a request for a writing assistant. Android currently saves the transcript only. Camera recording, voice playback and movie attachments are iPhone features.

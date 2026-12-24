@@ -1,0 +1,11 @@
+<resources>
+    <style name="PaperTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+    <color name="paper">#1D1916</color>
+    <color name="sheet">#312B27</color>
+    <color name="ink">#FFF5E1</color>
+    <color name="accent">#FF997C</color>
+    <color name="pencil">#E5D3B4</color>
+</resources>
