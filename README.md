@@ -2,7 +2,7 @@
 
 **Read two openings. Keep the better one.** A native Mac teleprompter for people who write, perform and record their own videos. Bring a plain text script, choose your camera and microphone separately, and record clean audio or video without the words burned in.
 
-[Get the Mac preview](https://github.com/abwhb/paper-prompter/releases/latest) · [Try Sticky Notes](https://github.com/abwhb/sticky-notes) · [Report a problem](https://github.com/abwhb/paper-prompter/issues)
+[Get the Mac preview](https://github.com/abwhb/paper-prompter/releases/latest) · [Mobile source](Mobile/) · [Try Sticky Notes](https://github.com/abwhb/sticky-notes) · [Report a problem](https://github.com/abwhb/paper-prompter/issues)
 
 ![The Take panel alongside a centered reading stage with a highlighted phrase](docs/take.png)
 

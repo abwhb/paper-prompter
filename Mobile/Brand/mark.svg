@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Paper Prompter: The Quoted P</title>
+  <defs>
+    <!-- One sheet: folded top-left corner, quotation mark cut out of the bowl -->
+    <path id="sheet" fill-rule="evenodd" d="M412 166H552C701 166 818 283 818 432S701 698 552 698H480V850Q480 866 464 866H262Q246 866 246 850V332ZM562 300C499 300 452 346 452 406C452 464 494 506 549 506C539 540 514 566 480 584C470 589 469 600 480 602C592 598 674 520 674 414C674 346 627 300 562 300Z"/>
+  </defs>
+  <path fill="#F4472B" d="M0 0H1024V1024H0Z"/>
+  <use href="#sheet" x="22" y="28" fill="#B92A18"/>
+  <use href="#sheet" fill="#FFF5E1"/>
+  <!-- Dog-ear: shadow, reverse of the sheet, crease light -->
+  <path fill="#E5D3B4" d="M412 166L434 350Q435 360 425 359L246 332Z"/>
+  <path fill="#FFC53A" d="M412 166V318Q412 332 398 332H246Z"/>
+  <path fill="#FFE08A" d="M412 166V182L262 332H246Z"/>
+</svg>

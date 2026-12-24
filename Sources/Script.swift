@@ -1,4 +1,7 @@
+import Foundation
+#if os(macOS)
 import AppKit
+#endif
 
 let sample = """
 # HOOK: The confession
@@ -109,6 +112,7 @@ struct Script {
     }
 }
 
+#if os(macOS)
 struct ReaderOptions: Codable, Equatable {
     var size = 46.0
     var speed = 140.0
@@ -188,3 +192,4 @@ func clockText(_ seconds: Double) -> String {
     let n = max(0, Int(seconds))
     return String(format: "%d:%02d", n / 60, n % 60)
 }
+#endif
