@@ -152,3 +152,53 @@ final class FlowTests: XCTestCase {
         }
     }
 #endif
+
+#if OFFLINE_SPEECH_TEST
+final class OfflineNoteTests: XCTestCase {
+    func testSilenceAndCancellation() {
+        let app = XCUIApplication()
+        app.launch()
+        let sample = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A quiet moment")).firstMatch
+        guard sample.waitForExistence(timeout: 8) else { return XCTFail("Missing test recordings") }
+        sample.tap()
+        let retries = app.buttons.matching(identifier: "Transcribe")
+        guard retries.element(boundBy: 1).waitForExistence(timeout: 6) else { return XCTFail("Missing clips") }
+        retries.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "No clear speech"))
+            .firstMatch.waitForExistence(timeout: 8))
+        retries.element(boundBy: 1).tap()
+        let stop = app.buttons["Cancel"]
+        guard stop.waitForExistence(timeout: 8) else { return XCTFail("No way to cancel") }
+        stop.tap()
+        XCTAssertTrue(app.staticTexts["Recording saved. Tap Transcribe to try again."].waitForExistence(timeout: 15))
+        app.buttons["Notebook"].tap()
+        XCTAssertTrue(app.buttons["New idea"].waitForExistence(timeout: 5))
+        app.terminate()
+    }
+
+    func testTranscribeAndRetry() {
+        let app = XCUIApplication()
+        app.launch()
+        let sample = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "A line worth keeping")).firstMatch
+        guard sample.waitForExistence(timeout: 8) else { return XCTFail("Missing test recording") }
+        sample.tap()
+        let start = app.buttons["Transcribe"].firstMatch
+        guard start.waitForExistence(timeout: 6) else { return XCTFail("Missing retry button") }
+        start.tap()
+        let done = app.staticTexts["Transcript added. Recording saved."]
+        guard done.waitForExistence(timeout: 45) else {
+            print(app.staticTexts.allElementsBoundByIndex.map { $0.label }.suffix(10))
+            return XCTFail("No offline transcript")
+        }
+        let view = XCTAttachment(screenshot: app.screenshot())
+        view.name = "Offline note"
+        view.lifetime = .keepAlways
+        add(view)
+        start.tap()
+        XCTAssertTrue(app.staticTexts["This transcript is already in your notes."].waitForExistence(timeout: 45))
+        app.buttons["Notebook"].tap()
+        XCTAssertTrue(app.buttons["New idea"].waitForExistence(timeout: 5))
+        app.terminate()
+    }
+}
+#endif

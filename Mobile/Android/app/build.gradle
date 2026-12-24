@@ -3,16 +3,43 @@ plugins { id 'com.android.application' version '8.11.0' }
 android {
     namespace 'com.bigosoft.paperprompter'
     compileSdk 36
+    ndkVersion '27.1.12297006'
+    sourceSets.main.assets.srcDir '../../Offline/model'
+    androidResources { noCompress += 'bin' }
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
     buildToolsVersion '36.0.0'
     defaultConfig {
         applicationId 'com.bigosoft.paperprompter'
         minSdk 31
         targetSdk 36
-        versionCode 3
+        versionCode 4
         versionName '1.0.0'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', '-DANDROID_STL=c++_static'
+                targets 'voice_jni'
+            }
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// Missing model files must fail a build, not leave a broken microphone on the phone.
+tasks.register('checkVoiceAssets') {
+    doLast {
+        for (name in ['ggml-base-q5_1.bin', 'NOTICES.txt']) {
+            if (!file("../../Offline/model/$name").isFile())
+                throw new GradleException("Missing $name. Run Mobile/Offline/prepare.sh android first.")
+        }
+    }
+}
+preBuild.dependsOn checkVoiceAssets

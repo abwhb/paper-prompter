@@ -268,8 +268,8 @@ struct Home: View {
                     Spacer()
                     Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot)
                 }
-                Text("What’s your\ntake?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
-                Text("Save a video or link, say what caught your eye, then read your own words to camera.").foregroundStyle(
+                Text("What’s on\nyour mind?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
+                Text("Jot down a thought, record a voice note or save a video. Turn any idea into a script when you’re ready.").foregroundStyle(
                     Color.pencil
                 ).fixedSize(horizontal: false, vertical: true)
                 Divider()
@@ -360,8 +360,18 @@ struct Help: View {
                 }
                 Section("Local by default") {
                     Text(
-                        "Recording and writing need no account. Speech recognition runs only on supported devices and languages. Your recording stays available even without a transcript. No content goes to an AI service from this app."
+                        "Tap the waveform for a quick note to yourself. When you stop recording, Whisper Base transcribes your voice offline. Choose a spoken language if Auto gets it wrong, then tap Transcribe. Your original recording stays in the note."
                     )
+                }
+                Section("Offline transcription") {
+                    Text("Whisper Base · Multilingual · 60 MB included. No account or speech service needed.")
+                    if let url = Bundle.main.url(forResource: "NOTICES", withExtension: "txt"),
+                        let licenses = try? String(contentsOf: url, encoding: .utf8) {
+                        NavigationLink("Open-source licenses") {
+                            ScrollView { Text(licenses).font(.footnote).padding().textSelection(.enabled) }
+                                .navigationTitle("Licenses").navigationBarTitleDisplayMode(.inline)
+                        }
+                    }
                 }
                 Section("Move an idea") {
                     Text(

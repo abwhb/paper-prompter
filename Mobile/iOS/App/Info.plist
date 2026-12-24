@@ -47,8 +47,6 @@
 	<string>Record a take while your script scrolls above the camera.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record your voice notes and the audio in your takes.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Turn your voice notes into editable text on this device.</string>
 	<key>PaperGroup</key>
 	<string>$(PAPER_GROUP)</string>
 	<key>UILaunchScreen</key>

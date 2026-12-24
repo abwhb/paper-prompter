@@ -1,0 +1,4 @@
+/vendor/
+/model/*.bin
+/model/*.part*
+/build/

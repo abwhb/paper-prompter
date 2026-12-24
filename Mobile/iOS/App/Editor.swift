@@ -1,6 +1,5 @@
 import AVKit
 import PhotosUI
-import Speech
 import SwiftUI
 
 struct SendItem: Identifiable {
@@ -35,8 +34,9 @@ struct Editor: View {
     @State private var review = false
     @State private var studio = false
     @State private var lastWrite: Idea?
+    @State private var showReference = false
     @State private var showingShots = false
-    @AppStorage("speechLanguage") var language = Locale.current.identifier
+    @AppStorage("offlineLanguage") var language = "auto"
     @AppStorage("wpm") var wpm = 140.0
     @State private var sharing = false
     @FocusState private var typing: Bool
@@ -52,11 +52,17 @@ struct Editor: View {
                 Spacer()
                 Text(status).font(.caption).foregroundStyle(Color.pencil)
                 Button {
+                    idea.pinned.toggle()
+                } label: {
+                    Image(systemName: idea.pinned ? "pin.fill" : "pin")
+                        .foregroundStyle(idea.pinned ? Color.redInk : Color.ink).frame(width: 44, height: 44)
+                }.accessibilityLabel(idea.pinned ? "Unpin note" : "Pin note")
+                Button {
                     typing = false
                     sharing = true
                 } label: {
                     Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
-                }.accessibilityLabel("Share or transfer idea")
+                }.accessibilityLabel("Share or transfer idea").disabled(voice.busy || copying)
             }.padding(.horizontal, 18)
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -67,12 +73,12 @@ struct Editor: View {
                         Text("Notes").tag(0)
                         Text("Script").tag(1)
                         Text("Takes \(idea.takes.count)").tag(2)
-                    }.pickerStyle(.segmented).disabled(voice.recording)
+                    }.pickerStyle(.segmented).disabled(voice.busy)
                     if tab == 0 { notes } else if tab == 1 { writing } else { takes }
                     if tab != 2 { shots }
                 }.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 28)
             }.scrollDismissesKeyboard(.interactively)
-            if typing {
+            if typing && !voice.recording {
                 HStack {
                     Spacer()
                     Button("Done") { typing = false }.font(.headline)
@@ -106,7 +112,7 @@ struct Editor: View {
             .onAppear {
                 if lastWrite == nil {
                     lastWrite = idea
-                    if !idea.script.isEmpty { tab = 1 }
+                    if !speak && !idea.script.isEmpty { tab = 1 }
                     if !book.ideas.contains(where: { $0.id == idea.id }) { _ = persist() } else { status = "Saved" }
                     if speak { toggleVoice() }
                 }
@@ -116,7 +122,7 @@ struct Editor: View {
             .onChange(of: voice.saved) { _, name in
                 guard let name, !idea.voice.contains(name) else { return }
                 idea.voice.append(name)
-                _ = persist()
+                guard persist() else { return }
                 voice.transcribe(disk.media(idea, name), locale: language) { appendNote($0) }
             }
             .alert(
@@ -159,7 +165,7 @@ struct Editor: View {
             } catch { message = error.localizedDescription }
         }
     }
-    @ViewBuilder var notes: some View {
+    @ViewBuilder var reference: some View {
         VStack(alignment: .leading, spacing: 10) {
             Caption("Reference")
             HStack {
@@ -211,9 +217,13 @@ struct Editor: View {
                 }.disabled(voice.busy)
             }
         }
+    }
+    @ViewBuilder var notes: some View {
+        let attached = idea.reference != nil || !idea.source.isEmpty
+        if attached || showReference { reference }
         VStack(alignment: .leading, spacing: 10) {
-            Caption("What’s your take?")
-            TextField("What caught your eye? What would you do differently?", text: $idea.notes, axis: .vertical)
+            Caption(attached ? "What caught your eye?" : "Note to self")
+            TextField("Write a thought or tap Speak…", text: $idea.notes, axis: .vertical)
                 .lineLimit(5...20).lineSpacing(5).font(.system(size: 19, design: .serif)).focused($typing)
             if !idea.notes.isEmpty {
                 Divider()
@@ -224,7 +234,7 @@ struct Editor: View {
                     idea.script += (idea.script.isEmpty ? "" : "\n\n") + idea.notes
                     tab = 1
                     typing = false
-                }.font(.subheadline.bold())
+                }.font(.subheadline.bold()).disabled(voice.busy)
             }
         }.pageCard()
         VStack(alignment: .leading, spacing: 9) {
@@ -232,23 +242,39 @@ struct Editor: View {
                 Caption("Voice notes")
                 Spacer()
                 Menu {
-                    ForEach(Voice.languages, id: \.self) { id in
-                        Button(Locale.current.localizedString(forIdentifier: id) ?? id) { language = id }
+                    ForEach(LocalSpeech.languages, id: \.self) { id in
+                        Button(LocalSpeech.displayName(id)) { language = id }
                     }
                 } label: {
-                    Label(language.prefix { $0 != "@" }.replacingOccurrences(of: "_", with: "-"), systemImage: "globe").font(
+                    Label(LocalSpeech.displayName(language), systemImage: "globe").font(
                         .caption.bold())
                 }.disabled(voice.busy)
             }
             Text(
                 voice.status.isEmpty
-                    ? "Speak for up to 55 seconds. Transcription stays on this device when available."
+                    ? "Record up to 3 minutes. Your words appear here when you stop."
                     : voice.status
             )
             .font(.subheadline).foregroundStyle(Color.pencil)
+            if voice.decoding {
+                HStack {
+                    ProgressView()
+                    Spacer()
+                    Button("Cancel", action: voice.cancelTranscription).frame(minHeight: 44)
+                }
+            }
             ForEach(Array(idea.voice.enumerated()), id: \.element) { i, name in
                 mediaRow(name, label: "Voice note \(i+1)")
             }
+        }
+        if !attached && !showReference {
+            Button {
+                typing = false
+                showReference = true
+            } label: {
+                Label("Add a link or video", systemImage: "paperclip")
+                    .font(.subheadline.bold()).frame(minHeight: 44)
+            }.disabled(voice.busy)
         }
     }
     @ViewBuilder var writing: some View {
@@ -329,7 +355,11 @@ struct Editor: View {
             task = ""
         }
     }
-    func appendNote(_ text: String) { idea.notes += (idea.notes.isEmpty ? "" : "\n") + text }
+    func appendNote(_ text: String) -> Bool {
+        guard idea.notes != text, !idea.notes.hasSuffix("\n" + text) else { return false }
+        idea.notes += (idea.notes.isEmpty ? "" : "\n") + text
+        return true
+    }
     func toggleVoice() {
         typing = false
         if voice.recording {

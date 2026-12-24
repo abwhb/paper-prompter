@@ -1,5 +1,4 @@
 import AVFoundation
-import Speech
 import SwiftUI
 
 final class Voice: NSObject, ObservableObject, AVAudioRecorderDelegate {
@@ -10,12 +9,8 @@ final class Voice: NSObject, ObservableObject, AVAudioRecorderDelegate {
     @Published var saved: String?
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
-    private var task: SFSpeechRecognitionTask?
-    private var recognizer: SFSpeechRecognizer?
-    private var token = UUID()
-    static var languages: [String] {
-        SFSpeechRecognizer.supportedLocales().map(\.identifier).sorted()
-    }
+    @Published private(set) var decoding = false
+    private var current: LocalSpeech?
     func begin(_ url: URL) {
         guard !busy else { return }
         busy = true
@@ -44,7 +39,7 @@ final class Voice: NSObject, ObservableObject, AVAudioRecorderDelegate {
                     ])
                 self.recorder = r
                 r.delegate = self
-                guard r.record(forDuration: 55) else { throw PaperError("Couldn’t start the microphone.") }
+                guard r.record(forDuration: TimeInterval(LocalSpeech.limit)) else { throw PaperError("Couldn’t start the microphone.") }
                 self.seconds = 0
                 self.status = "Recording your note…"
                 self.recording = true
@@ -80,52 +75,35 @@ final class Voice: NSObject, ObservableObject, AVAudioRecorderDelegate {
         status = "Audio saved."
         saved = url.lastPathComponent
     }
-    func transcribe(_ url: URL, locale: String, append: @escaping (String) -> Void) {
+    func cancelTranscription() {
+        current?.cancel()
+        status = "Stopping transcription…"
+    }
+
+    func transcribe(_ url: URL, locale: String, append: @escaping (String) -> Bool) {
         guard !busy else { return }
-        guard let r = SFSpeechRecognizer(locale: Locale(identifier: locale)), r.supportsOnDeviceRecognition else {
-            status =
-                "Audio saved. On-device speech is unavailable for this language. Choose another language to retry."
-            return
-        }
+        let job = LocalSpeech()
+        current = job
         busy = true
+        decoding = true
         status = "Transcribing on this iPhone…"
-        recognizer = r
-        let id = UUID()
-        token = id
-        SFSpeechRecognizer.requestAuthorization { [weak self] auth in
-            DispatchQueue.main.async {
-                guard let self, self.token == id else { return }
-                guard auth == .authorized, r.supportsOnDeviceRecognition else {
-                    self.status = "Audio saved. Enable Speech Recognition in Settings or choose another language."
-                    self.busy = false
-                    return
-                }
-                let request = SFSpeechURLRecognitionRequest(url: url)
-                request.requiresOnDeviceRecognition = true
-                request.shouldReportPartialResults = false
-                request.addsPunctuation = true
-                self.task = r.recognitionTask(with: request) { [weak self] result, error in
-                    DispatchQueue.main.async {
-                        guard let self, self.token == id, error != nil || result?.isFinal == true else { return }
-                        self.token = UUID()
-                        self.busy = false
-                        self.task = nil
-                        if let text = result?.bestTranscription.formattedString, !text.isEmpty {
-                            append(text)
-                            self.status = "Transcript added. The audio is saved too."
-                        } else {
-                            self.status = "Audio saved. No transcript was available. You can retry."
-                        }
-                    }
-                }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 65) { [weak self] in
-                    guard let self, self.token == id else { return }
-                    self.token = UUID()
-                    self.task?.cancel()
-                    self.task = nil
-                    self.busy = false
-                    self.status = "Audio saved. Transcription timed out."
-                }
+        let result = Task.detached(priority: .userInitiated) {
+            try job.transcribe(url, language: locale)
+        }
+        Task { @MainActor in
+            defer {
+                self.current = nil
+                self.decoding = false
+                self.busy = false
+            }
+            do {
+                let text = try await result.value
+                guard !job.cancelled else { throw CancellationError() }
+                self.status = append(text) ? "Transcript added. Recording saved." : "This transcript is already in your notes."
+            } catch is CancellationError {
+                self.status = "Recording saved. Tap Transcribe to try again."
+            } catch {
+                self.status = "Audio saved. " + error.localizedDescription + " Tap Transcribe to retry."
             }
         }
     }

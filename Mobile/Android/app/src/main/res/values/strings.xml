@@ -5,6 +5,9 @@
     <string name="pause">Pause</string>
     <string name="again">Play again</string>
     <string name="stop">Stop</string>
-    <string name="speak">Speak</string>
+    <string name="record">Record</string>
+    <string name="prompter">Open prompter</string>
+    <string name="stop_timer">Stop recording · %1$d:%2$02d</string>
+    <string name="play_note">▶ Note %1$d · %2$d:%3$02d</string>
     <string name="pace">%1$d wpm</string>
 </resources>

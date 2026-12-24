@@ -7,9 +7,9 @@ import android.content.pm.PackageManager;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.media.MediaMetadataRetriever;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.*;
-import android.speech.*;
 import android.text.*;
 import android.util.AtomicFile;
 import android.view.*;
@@ -21,7 +21,7 @@ import java.util.regex.*;
 import org.json.*;
 
 /** Local files, Android Sharesheet and a hands-free rehearsal view. */
-public final class Notebook extends Activity implements RecognitionListener {
+public final class Notebook extends Activity {
   private int ink, paper, red, pencil, sheet;
   private JSONObject item;
   private EditText title, notes, source, script;
@@ -29,8 +29,19 @@ public final class Notebook extends Activity implements RecognitionListener {
   private ScrollView scroll;
   private boolean reading, playing, dirty;
   private int speed = 140, textSize = 34;
-  private SpeechRecognizer speech;
-  private Button speak;
+  private VoiceNotes voices;
+  private Button speak, language, editorAction;
+  private TextView voiceHint;
+  private LinearLayout voiceClips;
+  private UUID waitingForPermission;
+  private MediaPlayer playback;
+  private Button playingClip;
+  private String playingTitle;
+  private static final String[] CODES = {
+      "auto", "en", "ur", "tr", "hi", "ar", "es", "fr", "de", "it", "pt", "zh", "ja"};
+  private static final String[] LANGUAGES = {
+      "Auto", "English", "Urdu", "Turkish", "Hindi", "Arabic", "Spanish", "French", "German",
+      "Italian", "Portuguese", "Chinese", "Japanese"};
   private byte[] exporting;
   private volatile boolean copying;
   private volatile long importSequence;
@@ -161,6 +172,10 @@ public final class Notebook extends Activity implements RecognitionListener {
   }
   @Override
   protected void onDestroy() {
+    voices.detach(this);
+    loop.removeCallbacks(updateTimer);
+    loop.removeCallbacks(flush);
+    stopPlayback();
     copying = false;
     if (importStatus != null)
       importStatus.dismiss();
@@ -258,8 +273,11 @@ public final class Notebook extends Activity implements RecognitionListener {
       return copy;
     }
   }
+  private static UUID id(JSONObject draft) {
+    return UUID.fromString(draft.optString("id"));
+  }
   private File file() {
-    return new File(getFilesDir(), UUID.fromString(item.optString("id")) + ".json");
+    return new File(getFilesDir(), id(item) + ".json");
   }
   private void changed() {
     dirty = true;
@@ -274,22 +292,27 @@ public final class Notebook extends Activity implements RecognitionListener {
       put(new String[] {"title", "source", "notes", "script"}[i],
           new EditText[] {title, source, notes, script}[i].getText().toString());
     put("modified", System.currentTimeMillis() / 1000.0);
-    AtomicFile dst = new AtomicFile(file());
-    FileOutputStream out = null;
     try {
-      byte[] data = item.toString().getBytes(StandardCharsets.UTF_8);
-      if (data.length > 2000000)
-        throw new IOException();
-      out = dst.startWrite();
-      out.write(data);
-      dst.finishWrite(out);
+      write(file(), item);
       dirty = false;
       return true;
-    } catch (Exception e) {
-      if (out != null)
-        dst.failWrite(out);
+    } catch (IOException e) {
       toast("Couldn’t save. Check space and text length.");
       return false;
+    }
+  }
+  static void write(File file, JSONObject draft) throws IOException {
+    byte[] data = draft.toString().getBytes(StandardCharsets.UTF_8);
+    if (data.length > 2000000)
+      throw new IOException();
+    AtomicFile dst = new AtomicFile(file);
+    FileOutputStream out = dst.startWrite();
+    try {
+      out.write(data);
+      dst.finishWrite(out);
+    } catch (IOException e) {
+      dst.failWrite(out);
+      throw e;
     }
   }
   private void layout(boolean stage) {
@@ -352,7 +375,8 @@ public final class Notebook extends Activity implements RecognitionListener {
     b.setTextColor(fg);
     b.setMinHeight(dp(50));
     b.setBackground(bg(fill));
-    b.setOnClickListener(v -> action.run());
+    if (action != null)
+      b.setOnClickListener(v -> action.run());
     LinearLayout.LayoutParams lp =
         new LinearLayout.LayoutParams(p.getOrientation() == LinearLayout.HORIZONTAL ? 0 : -1, -2,
             p.getOrientation() == LinearLayout.HORIZONTAL ? 1 : 0);
@@ -385,6 +409,8 @@ public final class Notebook extends Activity implements RecognitionListener {
   }
   protected void onCreate(Bundle saved) {
     super.onCreate(saved);
+    voices = ((NotebookApp) getApplication()).voices;
+    voices.observe(this);
     ink = getColor(R.color.ink);
     red = getColor(R.color.accent);
     paper = getColor(R.color.paper);
@@ -462,11 +488,15 @@ public final class Notebook extends Activity implements RecognitionListener {
       if (!s.isEmpty())
         return s.split("\n", 2)[0];
     }
-    return movie(o).isFile() ? "Saved video" : "Untitled idea";
+    if (movie(o).isFile())
+      return "Saved video";
+    return VoiceFile.folder(getFilesDir(), id(o)).isDirectory() ? "Voice note" : "Untitled idea";
   }
   private void home() {
     stopVoice();
     item = null;
+    voiceHint = null;
+    voiceClips = null;
     dirty = false;
     reading = false;
     layout(false);
@@ -518,9 +548,17 @@ public final class Notebook extends Activity implements RecognitionListener {
                                           .addCategory(Intent.CATEGORY_OPENABLE),
                 1));
     button(bar, "+ New idea", ink, paper, () -> edit(fresh()));
+    button(bar, "Record", getColor(R.color.gold), Color.BLACK, () -> {
+      if (voices.busy()) {
+        toast("Finish the current voice note first.");
+        return;
+      }
+      edit(fresh());
+      dictate();
+    });
   }
   private void edit(JSONObject idea) {
-    stopVoice();
+    stopPlayback();
     item = idea;
     reading = false;
     dirty = false;
@@ -556,7 +594,10 @@ public final class Notebook extends Activity implements RecognitionListener {
       }
     });
     if (movie(idea).isFile()) {
-      button(body, "▶  Play saved video", ink, paper, () -> playVideo(movie(idea)));
+      button(body, "▶  Play saved video", ink, paper, () -> {
+        stopVoice();
+        playVideo(movie(idea));
+      });
     } else {
       if (!item.optString("source").isEmpty())
         label("Link only. Add your own copy for offline playback.", 15, pencil);
@@ -571,9 +612,16 @@ public final class Notebook extends Activity implements RecognitionListener {
     notes = field("Speak or write a note", "notes", 4);
     script = null;
     LinearLayout voiceRow = row(body);
-    speak = button(voiceRow, "Speak", ink, paper, this::dictate);
+    speak = button(voiceRow, "Record", ink, paper, this::dictate);
+    language = button(voiceRow, LANGUAGES[languageIndex()], sheet, ink, this::selectLanguage);
+    language.setContentDescription("Voice note language, " + language.getText());
     button(voiceRow, "Copy into script", sheet, ink,
         () -> script.append((script.length() == 0 ? "" : "\n") + notes.getText()));
+    voiceHint = label("", 15, pencil);
+    voiceHint.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    voiceClips = new LinearLayout(this);
+    voiceClips.setOrientation(LinearLayout.VERTICAL);
+    body.addView(voiceClips);
     label("Script", 24, ink);
     script = field("Write how you speak…", "script", 7);
     LinearLayout exports = row(body);
@@ -622,20 +670,37 @@ public final class Notebook extends Activity implements RecognitionListener {
         }
     });
     button(body, "Delete idea", paper, red,
-        ()
-            -> new AlertDialog.Builder(this)
-                .setMessage("Delete this idea and its saved video?")
+        () -> {
+          if (voices.busy() && voices.owns(id(item))) {
+            toast("Finish this voice note before deleting the idea.");
+            return;
+          }
+          stopPlayback();
+          new AlertDialog.Builder(this)
+                .setMessage("Delete this idea, its voice notes and its saved video?")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete",
                     (d, i) -> {
+                      if (!VoiceFile.removeAll(getFilesDir(), id(item))
+                          || (movie(item).exists() && !movie(item).delete())) {
+                        toast("Some media couldn’t be deleted. Try again.");
+                        refreshVoice();
+                        return;
+                      }
                       loop.removeCallbacks(flush);
                       new AtomicFile(file()).delete();
-                      if (movie(item).exists())
-                        movie(item).delete();
                       home();
                     })
-                .show());
-    button(page, "Open prompter", ink, paper, this::reader);
+                .show();
+        });
+    // Leave Stop in reach while the notes or script are scrolled off screen.
+    editorAction = button(page, "Open prompter", ink, paper, () -> {
+      if (voices.recording(id(item)))
+        voices.stopCapture();
+      else
+        reader();
+    });
+    refreshVoice();
   }
   private void share(String text) {
     if (!save())
@@ -794,70 +859,161 @@ public final class Notebook extends Activity implements RecognitionListener {
     if (!reading)
       save();
   }
+  private int languageIndex() {
+    String saved = getPreferences(MODE_PRIVATE).getString("voiceLanguage", "auto");
+    return Math.max(0, Arrays.asList(CODES).indexOf(saved));
+  }
+  private void selectLanguage() {
+    new AlertDialog.Builder(this)
+        .setTitle("Spoken language")
+        .setSingleChoiceItems(LANGUAGES, languageIndex(), (dialog, index) -> {
+          getPreferences(MODE_PRIVATE).edit().putString("voiceLanguage", CODES[index]).apply();
+          language.setText(LANGUAGES[index]);
+          language.setContentDescription("Voice note language, " + LANGUAGES[index]);
+          dialog.dismiss();
+        })
+        .setNegativeButton("Cancel", null)
+        .show();
+  }
   private void dictate() {
-    if (speech != null) {
-      speech.stopListening();
+    if (voices.recording(id(item))) {
+      voices.stopCapture();
       return;
     }
-    if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(this)) {
-      toast("Offline dictation isn’t available on this device. Type your note instead.");
+    if (voices.busy())
       return;
-    }
+    stopPlayback();
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
         != PackageManager.PERMISSION_GRANTED) {
+      waitingForPermission = id(item);
       requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, 7);
       return;
     }
-    try {
-      speech = SpeechRecognizer.createOnDeviceSpeechRecognizer(this);
-      speech.setRecognitionListener(this);
-      speak.setText(R.string.stop);
-      speech.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-              .putExtra(
-                  RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-              .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true));
-    } catch (Exception e) {
-      stopVoice();
-      toast("On-device speech is unavailable.");
-    }
+    // Make sure even a new, empty idea exists on disk before the first audio sample.
+    dirty = true;
+    if (save())
+      voices.start(id(item), null, CODES[languageIndex()]);
   }
+  @Override
   public void onRequestPermissionsResult(int c, String[] p, int[] r) {
     super.onRequestPermissionsResult(c, p, r);
-    if (c == 7 && r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED && item != null)
+    UUID original = waitingForPermission;
+    waitingForPermission = null;
+    if (c != 7 || original == null || !editing(original) || reading || isFinishing())
+      return;
+    if (r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED)
       dictate();
     else
-      toast("Microphone access is required for dictation.");
+      toast("Allow microphone access to record a voice note.");
   }
   private void stopVoice() {
-    if (speech != null) {
-      SpeechRecognizer old = speech;
-      speech = null;
-      old.destroy();
-    }
-    if (speak != null)
-      speak.setText(R.string.speak);
+    if (item != null && voices.recording(id(item)))
+      voices.stopCapture();
+    loop.removeCallbacks(updateTimer);
+    stopPlayback();
   }
-  public void onResults(Bundle b) {
-    if (speech == null)
+  private final Runnable updateTimer = new Runnable() {
+    public void run() {
+      if (item == null || reading || !voices.recording(id(item)))
+        return;
+      int seconds = voices.seconds();
+      editorAction.setText(getString(R.string.stop_timer, seconds / 60, seconds % 60));
+      loop.postDelayed(this, 250);
+    }
+  };
+  boolean editing(UUID note) {
+    return item != null && note.equals(id(item));
+  }
+  boolean acceptTranscript(String text) {
+    String prior = notes.getText().toString();
+    String appended = OfflineWhisper.append(prior, text);
+    if (appended.length() > prior.length())
+      notes.append(appended.substring(prior.length()));
+    return save();
+  }
+  void refreshVoice() {
+    loop.removeCallbacks(updateTimer);
+    if (item == null) {
+      if (!voices.busy())
+        home();
       return;
-    ArrayList<String> text = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-    if (text != null && !text.isEmpty()) {
-      notes.append((notes.length() == 0 ? "" : "\n") + text.get(0));
-      save();
     }
-    stopVoice();
-  }
-  public void onError(int e) {
-    if (speech != null) {
-      stopVoice();
-      toast("No offline transcript. Check your language pack.");
+    if (reading || voiceClips == null)
+      return;
+    stopPlayback();
+    UUID note = id(item);
+    boolean live = voices.recording(note);
+    speak.setEnabled(live || !voices.busy());
+    speak.setAlpha(speak.isEnabled() ? 1 : .5f);
+    language.setEnabled(!voices.busy());
+    language.setAlpha(language.isEnabled() ? 1 : .5f);
+    speak.setText(live ? R.string.stop : R.string.record);
+    editorAction.setBackground(bg(live ? red : ink));
+    editorAction.setTextColor(live ? Color.WHITE : paper);
+    if (live)
+      updateTimer.run();
+    else
+      editorAction.setText(R.string.prompter);
+    voiceHint.setText(voices.description(note));
+    voiceClips.removeAllViews();
+    File[] clips = VoiceFile.list(getFilesDir(), note);
+    for (int i = 0; i < clips.length; ++i) {
+      final File clip = clips[i];
+      int time = Math.max(1, (int) ((clip.length() - 44) / (VoiceFile.RATE * 2)));
+      String label = getString(R.string.play_note, clips.length - i, time / 60, time % 60);
+      LinearLayout line = row(voiceClips);
+      Button listen = button(line, label, sheet, ink, null);
+      listen.setOnClickListener(v -> playClip(clip, listen, label));
+      listen.setEnabled(!voices.busy());
+      listen.setAlpha(listen.isEnabled() ? 1 : .5f);
+      Button retry = button(line, "Transcribe", sheet, red, () -> {
+        stopPlayback();
+        if (save())
+          voices.start(note, clip, CODES[languageIndex()]);
+      });
+      retry.setEnabled(!voices.busy());
+      retry.setAlpha(retry.isEnabled() ? 1 : .5f);
     }
   }
-  public void onReadyForSpeech(Bundle b) {}
-  public void onBeginningOfSpeech() {}
-  public void onRmsChanged(float n) {}
-  public void onBufferReceived(byte[] data) {}
-  public void onEndOfSpeech() {}
-  public void onPartialResults(Bundle b) {}
-  public void onEvent(int n, Bundle b) {}
+  private void stopPlayback() {
+    if (playback != null) {
+      playback.release();
+      playback = null;
+      playingClip.setText(playingTitle);
+      playingClip = null;
+    }
+  }
+  private void playClip(File clip, Button control, String label) {
+    boolean toggling = playingClip == control;
+    stopPlayback();
+    if (toggling)
+      return;
+    MediaPlayer player = new MediaPlayer();
+    playback = player;
+    playingClip = control;
+    playingTitle = label;
+    control.setText(R.string.stop);
+    player.setOnCompletionListener(p -> {
+      if (p == playback)
+        stopPlayback();
+    });
+    player.setOnErrorListener((p, what, extra) -> {
+      if (p == playback) {
+        stopPlayback();
+        toast("Couldn’t play this voice note.");
+      }
+      return true;
+    });
+    try {
+      player.setDataSource(clip.getAbsolutePath());
+      player.setOnPreparedListener(p -> {
+        if (p == playback)
+          p.start();
+      });
+      player.prepareAsync();
+    } catch (IOException | RuntimeException ex) {
+      stopPlayback();
+      toast("Couldn’t play this voice note.");
+    }
+  }
 }
