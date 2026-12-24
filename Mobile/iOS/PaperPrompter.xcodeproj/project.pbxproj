@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0B2CE134CC35F501B3B56941 /* mark.png in Resources */ = {isa = PBXBuildFile; fileRef = 606105B4C3985767024865D7 /* mark.png */; };
 		0887C040D5531C6D6EA24310 /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E194D9527635034B5ABB50 /* FlowTests.swift */; };
 		0963C6C2285DFEC593F6E718 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4C5CD4676401B391ACCB3767 /* Foundation.framework */; };
 		20B3FBB7521EE014A394653E /* Idea.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28C554DB0C6A69F617DB8693 /* Idea.swift */; };
@@ -56,6 +57,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		606105B4C3985767024865D7 /* mark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; name = mark.png; path = Assets.xcassets/Mark.imageset/mark.png; sourceTree = SOURCE_ROOT; };
 		198697477BFDEF8BBF9A561E /* Studio.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Studio.swift; sourceTree = "<group>"; };
 		1CBC1AAE656B276E143248CB /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		2526A24F1443DA2CF9946ECC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -134,6 +136,7 @@
 				CC4C3C237BC4D49C6B74CE4A /* PrivacyInfo.xcprivacy */,
 				E411288D0BB9C8D1B6551B27 /* Share */,
 				3EADC54FD814F5BFA88374C3 /* Assets.xcassets */,
+				606105B4C3985767024865D7 /* mark.png */,
 				B46440B6DE3BD10B4D59EDDC /* Paper.entitlements */,
 				51E194D9527635034B5ABB50 /* FlowTests.swift */,
 			);
@@ -299,6 +302,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0B2CE134CC35F501B3B56941 /* mark.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

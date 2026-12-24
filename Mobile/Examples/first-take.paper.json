@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "id": "b4b5b712-ec37-4b0f-8a45-3af51a3e939a",
+  "modified": 0,
+  "title": "Which opening would you keep?",
+  "source": "",
+  "notes": "Record both hooks from the same angle. Ask someone which one made them curious.",
+  "script": "# HOOK: The mistake\nI spent twenty minutes fixing the wrong sentence.\n# HOOK: The question\nWould you watch your own first five seconds?\n# BLOCK: The test\n[show: both takes side by side]\nI kept the ending, / changed the opening and played both versions to a friend.\n# ENDING: Ask\nWhich one would you **keep?**",
+  "shots": [
+    {"id":"4c6f5546-1189-440b-a341-ad6202bfab5d", "text":"Record both hooks", "done":false},
+    {"id":"17ed67a2-6fcf-4248-b9f9-70c333ac3f32", "text":"Get a second opinion", "done":false}
+  ],
+  "pinned": false,
+  "voice": [],
+  "takes": []
+}

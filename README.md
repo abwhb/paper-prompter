@@ -6,6 +6,10 @@
 
 ![The Take panel alongside a centered reading stage with a highlighted phrase](docs/take.png)
 
+## On your phone
+
+[Paper Prompter for iPhone and Android](Mobile/) brings a notebook, shot list and rehearsal view together. Share a Reel link, dictate your own angle and send the script to your Mac. Start with the [sample idea](Mobile/Examples/first-take.paper.json). Mobile builds are available from source.
+
 ## Try it before turning on a camera
 
 1. Open **Take**. Read the first hook, then click the second one. Select **Read every hook back to back** and **Hooks only** to compare them in one pass.

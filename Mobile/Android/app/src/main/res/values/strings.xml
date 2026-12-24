@@ -1,0 +1,10 @@
+<resources>
+    <color name="brand">#F4472B</color>
+    <string name="wordmark">Paper\nPrompter</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="again">Play again</string>
+    <string name="stop">Stop</string>
+    <string name="speak">Speak</string>
+    <string name="pace">%1$d wpm</string>
+</resources>

@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1024" android:viewportHeight="1024">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M412 166H552C701 166 818 283 818 432S701 698 552 698H480V850Q480 866 464 866H262Q246 866 246 850V332ZM562 300C499 300 452 346 452 406C452 464 494 506 549 506C539 540 514 566 480 584C470 589 469 600 480 602C592 598 674 520 674 414C674 346 627 300 562 300Z"/>
+</vector>

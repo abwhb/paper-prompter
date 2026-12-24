@@ -1,7 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
-    <application android:allowBackup="false" android:label="Paper Prompter" android:icon="@drawable/mark" android:theme="@style/PaperTheme">
+    <application android:allowBackup="false" android:dataExtractionRules="@xml/data_rules" android:label="Paper Prompter" android:icon="@mipmap/paper" android:theme="@style/PaperTheme">
         <activity android:name=".Notebook" android:exported="true" android:windowSoftInputMode="adjustResize" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
