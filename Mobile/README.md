@@ -21,10 +21,11 @@ Both apps include [multilingual Whisper Base](https://github.com/openai/whisper)
 ## Save a Reel and remember why
 
 1. On a Reel, tap **Share** and open the iPhone share sheet. Choose **Someplace**. If it’s missing, swipe to the end of the apps row and use **More → Edit** to add Someplace to Favorites.
-2. If Instagram sends a URL, write what caught your eye and tap **Save link**. To leave yourself a voice note instead, open the saved idea in Someplace and tap **Speak**. Your transcript appears in the same note.
-3. If Instagram only offers **Copy link**, paste it into **New idea → Add a link or video** in Someplace.
+2. If the sender includes a playable video file, tap **Save video**. Someplace stores a local copy with any accompanying Reel link. You can skip Photos.
+3. If you see **Save link**, write what caught your eye and save the bookmark. Watching it requires the original post to stay available. Instagram’s **Download** button alone doesn’t tell you what it will send to the share sheet.
+4. If Instagram only offers **Copy link**, paste it into **New idea → Add a link or video** in Someplace.
 
-A bookmark needs access to the original post. To keep an offline copy, tap **Add video from Photos** and pick a clip you have permission to use. You can also attach it later from the Notes tab.
+Open the idea and tap **Speak** to add a voice note and transcript. If you already have an authorized copy of the video, you can attach it later from the Notes tab.
 
 ![iPhone simulator showing a test link shared to Someplace, the link preview and a saved note about a camera cut](Brand/Share.png)
 
@@ -69,7 +70,9 @@ Open [PaperPrompter.xcodeproj](iOS/PaperPrompter.xcodeproj). Choose the PaperPro
 
 For a device build, select your developer team for the app and share extension. Set the same unique base identifier in PAPER_ID for both targets in Debug and Release. The extension adds .Share. Register the matching App Group (group. followed by your base identifier), replace the group string in [Paper.entitlements](iOS/Paper.entitlements), and enable that group on both targets. Keep signing assets out of Git.
 
-To exercise the share sheet, use a dedicated, booted iPhone simulator in English with FFmpeg and Python 3 installed on your Mac. From the repository root run `Mobile/Tests/share-extension.sh SIMULATOR_UDID`. A temporary host shares sample text, a silent MP4 and an MP4 with a fictional Reel link. The test opens the saved videos, removes the host, then compares and decodes the copies. It leaves the test ideas in the simulator. To test the link and Photos picker together, run the same command with `TEST_PHOTOS=1` on a fresh simulator with an empty photo library. This adds a four-second test pattern to Photos. Neither test signs in to Instagram.
+To exercise the share sheet, use a dedicated, booted iPhone simulator in English with FFmpeg and Python 3 installed on your Mac. From the repository root run `Mobile/Tests/share-extension.sh SIMULATOR_UDID`. The temporary sender offers a silent MP4, a fictional Reel link and captions in different combinations. It also simulates a missing file, a second file representation and HTML mislabeled as video. The test checks the saved link and caption, opens the videos, removes the sender, then compares and decodes the copies. It leaves the test ideas in the simulator. To test the link and Photos picker together, run the same command with `TEST_PHOTOS=1` on a fresh simulator with an empty photo library. This adds a four-second test pattern to Photos. Neither test signs in to Instagram.
+
+For a live check, share an authorized Reel directly from Instagram to Someplace without tapping **Download**. Record the iOS and Instagram versions and whether the extension offers **Save link** or **Save video**. For a video, close Instagram, turn on airplane mode and reopen the idea in **Videos**. Play through the end. Repeat with downloads disabled. The simulator can verify how Someplace handles an attachment, but only a device check can establish which representations Instagram sends.
 
 For the offline voice test, install the app on that simulator first, then run `Mobile/Tests/voice-notes.sh SIMULATOR_UDID`. It converts the speech sample supplied by whisper.cpp to AAC, checks retry, silence and cancellation on a three-minute clip, verifies the saved audio and text and removes its temporary entries.
 

@@ -98,28 +98,61 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         let providers = items.flatMap { $0.attachments ?? [] }
         let fallback = items.compactMap { $0.attributedContentText?.string }.joined(separator: " ")
         let movie = providers.first { $0.hasItemConformingToTypeIdentifier(UTType.movie.identifier) }
-        for type in [UTType.url, UTType.plainText, UTType.text] {
-            if let provider = providers.first(where: {
-                $0 !== movie && $0.hasItemConformingToTypeIdentifier(type.identifier)
-            }) {
-                provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { [weak self] value, _ in
-                    var text =
-                        (value as? URL)?.absoluteString ?? (value as? String) ?? (value as? NSAttributedString)?
-                        .string ?? fallback
-                    if let data = value as? Data, data.count < 512000 {
-                        text = String(data: data, encoding: .utf8) ?? fallback
-                    }
-                    let payload = text.hasPrefix("file:") ? fallback : text
-                    DispatchQueue.main.async { self?.handle(payload, movie: movie) }
+            ?? providers.first { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+
+        // iOS can offer a movie, caption and URL as representations of ONE attachment.
+        // Read the actual file independently of its optional web reference. Never use
+        // an image, HTML preview or URL string as movie bytes.
+        let sources = providers.flatMap { provider -> [(NSItemProvider, UTType)] in
+            var types: [UTType] = []
+            // public.file-url itself conforms to public.url. Ask for a separate
+            // web URL only when the provider can actually offer one.
+            if provider.registeredTypeIdentifiers.contains(UTType.url.identifier)
+                || (provider.hasItemConformingToTypeIdentifier(UTType.url.identifier)
+                    && !provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)) {
+                types.append(.url)
+            }
+            if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+                types.append(.plainText)
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.text.identifier) {
+                types.append(.text)
+            }
+            return types.map { (provider, $0) }
+        }
+        guard !sources.isEmpty else { return handle([fallback], movie: movie) }
+
+        // A stalled caption must not block the movie. Ignore late callbacks once
+        // the share has been handled.
+        var received = [String](repeating: "", count: sources.count)
+        var remaining = sources.count
+        let finish: @MainActor () -> Void = { [weak self] in
+            guard let self, remaining >= 0, !self.cancelled else { return }
+            remaining = -1
+            self.handle(received + [fallback], movie: movie)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: finish)
+        for (index, source) in sources.enumerated() {
+            source.0.loadItem(forTypeIdentifier: source.1.identifier, options: nil) { value, _ in
+                let text: String
+                if let url = value as? URL {
+                    text = url.isFileURL ? "" : url.absoluteString
+                } else if let data = value as? Data, data.count < 512_000 {
+                    text = String(data: data, encoding: .utf8) ?? ""
+                } else {
+                    text = (value as? String) ?? (value as? NSAttributedString)?.string ?? ""
                 }
-                return
+                DispatchQueue.main.async {
+                    guard remaining > 0 else { return }
+                    received[index] = text
+                    remaining -= 1
+                    if remaining == 0 { finish() }
+                }
             }
         }
-        handle(fallback, movie: movie)
     }
-    private func handle(_ text: String, movie: NSItemProvider?) {
+    private func handle(_ representations: [String], movie: NSItemProvider?) {
         guard !cancelled else { return }
-        if text.utf8.count < 512000 { item = Idea.fromShare(text) }
+        item = Idea.sharedReference(representations)
         if let movie { importVideo(movie) } else { showLink() }
     }
     private func showLink(error: String? = nil) {
@@ -129,14 +162,16 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         choose.isHidden = false
         save.isEnabled = hasContent
         save.setTitle(hasLink ? "Save link" : "Save idea", for: .normal)
-        headline.text = hasLink ? "Save a link or add a video" : "Save to notebook"
+        headline.text = hasLink ? "Save a link" : "Save to notebook"
         if let error {
-            hint.text = error
+            hint.text = hasLink ? "The video couldn’t be saved. You can still keep the link." : error
             return
         }
         if let url = Idea.link(item.source) {
-            let source = Idea.instagram(url) ? "Instagram" : "The app"
-            hint.text = source + " shared only a link. Add a copy from Photos to watch offline.\n" + item.source
+            let message = Idea.instagram(url)
+                ? "Instagram shared a link. The video stays on Instagram."
+                : "The original page will open online."
+            hint.text = message + "\n" + item.source
         } else {
             hint.text = hasContent ? item.notes : "Choose a video to save a local copy."
         }

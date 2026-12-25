@@ -74,6 +74,22 @@ struct Idea: Identifiable, Codable, Equatable {
         idea.notes = rest.trimmingCharacters(in: .whitespacesAndNewlines)
         return idea
     }
+    // Prefer a caption containing the same link to a bare URL. Never store
+    // a provider's temporary file path, or combine two unrelated posts.
+    static func sharedReference(_ representations: [String]) -> Idea {
+        var best = Idea()
+        for raw in representations where raw.utf8.count < 512_000 {
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, !text.lowercased().hasPrefix("file:") else { continue }
+            let candidate = fromShare(text)
+            if best.source.isEmpty {
+                if !candidate.source.isEmpty || best.notes.isEmpty { best = candidate }
+            } else if candidate.source == best.source, best.notes.isEmpty {
+                best.notes = candidate.notes
+            }
+        }
+        return best
+    }
     var safeSource: String {
         Self.link(source).map(Self.normalized) ?? source
     }
@@ -235,21 +251,43 @@ struct Notebook {
         }
 
         static func receive(_ provider: NSItemProvider, disk: Notebook, id: UUID) async throws -> String {
-            let type =
-                provider.registeredTypeIdentifiers.compactMap { UTType($0) }
-                .first { $0.conforms(to: .movie) } ?? .movie
-            // Provider URLs expire as the completion handler returns. Only keep a private file copy.
-            let name: String = try await withCheckedThrowingContinuation { continuation in
-                provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { url, error in
-                    do {
-                        guard let url else {
-                            throw error ?? PaperError("No file was shared. Choose a video from Photos.")
+            let type = provider.registeredTypeIdentifiers.compactMap { UTType($0) }
+                .first { $0.conforms(to: .movie) }
+            // The provider's temporary URL can expire as soon as the callback returns.
+            // Only a typed file representation can grant access, never a pasted path.
+            func receiveFile(_ movie: UTType?) async throws -> String {
+                try await withCheckedThrowingContinuation { continuation in
+                    let copy: @Sendable (URL?, Error?) -> Void = { url, error in
+                        do {
+                            guard let url, url.isFileURL else {
+                                throw error ?? PaperError("No video file was shared.")
+                            }
+                            let saved = try disk.addMovie(
+                                url, to: id, suggestedExtension: movie?.preferredFilenameExtension)
+                            continuation.resume(returning: saved)
+                        } catch { continuation.resume(throwing: error) }
+                    }
+                    if let movie {
+                        provider.loadFileRepresentation(forTypeIdentifier: movie.identifier, completionHandler: copy)
+                    } else {
+                        provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { value, error in
+                            copy(value as? URL, error)
                         }
-                        let saved = try disk.addMovie(
-                            url, to: id, suggestedExtension: type.preferredFilenameExtension)
-                        continuation.resume(returning: saved)
-                    } catch { continuation.resume(throwing: error) }
+                    }
                 }
+            }
+            let hasFile = provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
+            let name: String
+            if let type {
+                do { name = try await receiveFile(type) }
+                catch {
+                    // Some senders also offer a local file URL on the same attachment.
+                    guard hasFile else { throw error }
+                    try Task.checkCancellation()
+                    name = try await receiveFile(nil)
+                }
+            } else {
+                name = try await receiveFile(hasFile ? nil : .movie)
             }
             let file = disk.folder(id).appendingPathComponent(name)
             do {

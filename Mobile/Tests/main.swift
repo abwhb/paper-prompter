@@ -76,3 +76,18 @@ let other = path.appendingPathComponent("image.png")
 try data.write(to: other)
 precondition((try? one.addMovie(other, to: UUID())) == nil)
 print("Passed independent video copies, transfer, removal, file type and size limits")
+
+let bareReel = "https://www.instagram.com/reel/ABC/?igsh=private"
+let annotatedReel = "Try this cut. https://www.instagram.com/reel/ABC/?utm_source=feed"
+for variants in [[bareReel, annotatedReel], [annotatedReel, bareReel], ["file:///tmp/clip.mp4", annotatedReel]] {
+    let merged = Idea.sharedReference(variants)
+    precondition(merged.notes == "Try this cut." && merged.source == "https://www.instagram.com/reel/ABC/")
+    precondition(merged.reference == nil && merged.media.isEmpty)
+}
+let different = Idea.sharedReference([bareReel, "Wrong post. https://www.instagram.com/reel/XYZ/"])
+precondition(different.source == "https://www.instagram.com/reel/ABC/" && different.notes.isEmpty)
+let pathOnly = Idea.sharedReference([" file:///tmp/example.mp4 ", ""])
+precondition(pathOnly.source.isEmpty && pathOnly.notes.isEmpty && pathOnly.media.isEmpty)
+precondition(Idea.sharedReference(["Just a thought"]).notes == "Just a thought")
+precondition(Idea.sharedReference([String(repeating: "a", count: 512_000), bareReel]).source == a.source)
+print("Passed mixed Reel representations, tracking removal, link-only and local-path handling")

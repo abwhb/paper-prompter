@@ -40,14 +40,25 @@ import json,pathlib,subprocess,sys
 root,sample=map(pathlib.Path,sys.argv[1:3])
 expected=sample.read_bytes()
 found=set()
+reel="https://www.instagram.com/reel/DEMO/"
 for path in root.glob("*/idea.json"):
     idea=json.loads(path.read_text())
-    if idea.get("modified",0) < int(sys.argv[3]):continue
-    if not idea.get("title","").startswith("Sample movie ") or not idea.get("reference"):continue
-    movie=path.parent/idea["reference"]
-    if movie.is_file() and movie.read_bytes()==expected:
+    if idea.get("modified",0) < int(sys.argv[3]): continue
+    title=idea.get("title","")
+    if not title.startswith(("Sample movie ", "Camera angle ")): continue
+    kind=title.split()[2]
+    assert idea["source"] == ("" if kind=="video" else reel), (kind, "wrong source")
+    if kind in {"url","link","broken","invalid"}:
+        assert not idea.get("reference"), (kind, "unexpected video")
+        assert list(path.parent.iterdir()) == [path], (kind, "orphaned video")
+    else:
+        movie=path.parent/idea["reference"]
+        assert movie.is_file() and movie.read_bytes()==expected, (kind, "different movie bytes")
         subprocess.run(["ffmpeg","-loglevel","error","-xerror","-i",str(movie),"-f","null","-"],check=True)
-        found.add(idea["source"])
-assert {"","https://www.instagram.com/reel/DEMO/"}.issubset(found), "Missing video or accompanying source URL"
-print("Standalone video and video with source link matched and decoded after removing sender")
+    if kind in {"combined","file-url","alternate","both","broken","invalid","link"}:
+        assert idea["notes"]=="Example framing", (kind, "missing caption")
+    found.add(kind)
+required={"url","link","broken","video","both","combined","file-url","alternate","invalid"}
+assert required.issubset(found), ("missing cases",required-found)
+print("Checked source links, link-only saves and offline playback after removing sender:", sorted(found))
 PYEOF

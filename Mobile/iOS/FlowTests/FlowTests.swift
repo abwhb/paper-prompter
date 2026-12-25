@@ -54,6 +54,12 @@ final class FlowTests: XCTestCase {
 
 #if PAPER_SHARE_TEST
     final class ShareTests: XCTestCase {
+        func testCombinedRepresentations() throws { try checkShare("combined") }
+        func testFileURLAndCaption() throws { try checkShare("file-url") }
+        func testAlternateFileAfterFailedDelivery() throws { try checkShare("alternate") }
+        func testInvalidMovieKeepsLink() throws { try checkShare("invalid") }
+        func testBrokenMovieKeepsLink() throws { try checkShare("broken") }
+        func testReelURLAlone() throws { try checkShare("url") }
         func testLink() throws { try checkShare("link") }
         func testMovie() throws { try checkShare("video") }
         func testMovieWithLink() throws { try checkShare("both") }
@@ -61,7 +67,7 @@ final class FlowTests: XCTestCase {
             func testAttachVideoToURL() throws { try checkShare("photos") }
         #endif
         private func checkShare(_ kind: String) throws {
-            let movie = kind != "link"
+            let movie = !["link", "url", "broken", "invalid"].contains(kind)
             let receiver = XCUIApplication()
             receiver.launch()
             XCTAssertTrue(receiver.buttons["New idea"].waitForExistence(timeout: 8))
@@ -76,6 +82,14 @@ final class FlowTests: XCTestCase {
                 print(host.debugDescription)
                 XCTFail("Missing Someplace")
                 return
+            }
+            // The activity row shifts when the system finishes sizing a file preview.
+            var last = CGRect.zero
+            for _ in 0..<12 {
+                let frame = target.frame
+                if !frame.isEmpty, frame == last, target.isHittable { break }
+                last = frame
+                usleep(250_000)
             }
             let menu = XCTAttachment(screenshot: host.screenshot())
             menu.name = "Menu-" + kind
@@ -104,12 +118,17 @@ final class FlowTests: XCTestCase {
                 return
             }
             XCTAssertTrue(button.isEnabled)
-            if !movie { XCTAssertTrue(host.buttons["Add video from Photos"].exists) }
+            if !movie {
+                XCTAssertTrue(host.buttons["Add video from Photos"].exists)
+                XCTAssertFalse(host.buttons["Save video"].exists)
+                let message = ["broken", "invalid"].contains(kind) ? "The video couldn’t be saved" : "The video stays on Instagram"
+                XCTAssertTrue(host.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch.exists)
+            }
             let shot = XCTAttachment(screenshot: host.screenshot())
             shot.name = "Extension-" + kind
             shot.lifetime = .keepAlways
             add(shot)
-            let unique = (movie ? "Sample movie " : "Camera angle ") + String(UUID().uuidString.prefix(5))
+            let unique = (movie ? "Sample movie " : "Camera angle ") + kind + " " + String(UUID().uuidString.prefix(5))
             let title = host.textFields.firstMatch
             title.tap()
             title.typeText(unique)
@@ -148,6 +167,7 @@ final class FlowTests: XCTestCase {
                 XCTAssertTrue(done.waitForNonExistence(timeout: 4))
             } else {
                 XCTAssertTrue(app.buttons["Add video from Photos"].exists)
+                XCTAssertFalse(app.buttons["Play saved video"].exists)
             }
         }
     }
