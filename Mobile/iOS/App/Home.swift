@@ -78,28 +78,55 @@ struct Home: View {
     @State var filter = "All"
     @State var query = ""
     @State var search = false
-    @State var editing: Idea?
+    // Pass the action with the selected item so SwiftUI never presents a stale
+    // recording flag from the previous sheet.
+    private struct EditorRequest: Identifiable {
+        let idea: Idea
+        let speak: Bool
+        var id: UUID { idea.id }
+    }
+    @State private var editing: EditorRequest?
     @State var removing: Idea?
     @State var importing = false
     @State var help = false
     @State var queuedURL: URL?
-    @State var capturing = false
-    let filters = ["All", "Videos", "Ideas", "Scripts", "Filmed"]
+    @State private var selectedSource: String?
+    let filters = ["All", "Research", "Videos", "Ideas", "Scripts", "Filmed"]
+    var sources: [String] {
+        Set(book.ideas.compactMap(\.researchSource)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
     var visible: [Idea] {
-        book.ideas.filter { i in
-            (filter == "All" || (filter == "Videos" && i.reference != nil) || filter == i.stage + "s" || filter == i.stage)
-                && (query.isEmpty
-                    || [i.title, i.notes, i.script, i.source].joined(separator: " ")
-                        .localizedCaseInsensitiveContains(query))
+        book.ideas.filter { item in
+            guard item.matches(query) else { return false }
+            switch filter {
+            case "All": return true
+            case "Research":
+                guard let site = item.researchSource else { return false }
+                return selectedSource == nil || selectedSource == site
+            case "Videos": return item.reference != nil
+            default: return filter == item.stage + "s" || filter == item.stage
+            }
         }
+    }
+    private var sourcePicker: some View {
+        Menu {
+            Picker("Source", selection: $selectedSource) {
+                Text("All sources").tag(nil as String?)
+                ForEach(sources, id: \.self) { site in Text(site).tag(Optional(site)) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(selectedSource ?? "All sources").lineLimit(1)
+                Image(systemName: "chevron.down").font(.caption.bold())
+            }.font(.subheadline.bold()).foregroundStyle(Color.redInk).frame(minHeight: 44)
+        }.accessibilityLabel("Filter by source")
     }
     func start(_ idea: Idea = Idea(), speak: Bool = false) {
         guard book.disk != nil else {
             book.problem = "Shared storage unavailable."
             return
         }
-        capturing = speak
-        editing = idea
+        editing = EditorRequest(idea: idea, speak: speak)
     }
     func read(_ url: URL) {
         do {
@@ -159,22 +186,26 @@ struct Home: View {
                 }.accessibilityLabel("More")
             }.padding(.horizontal, 20).padding(.vertical, 10)
             if search {
-                TextField("Search ideas, notes and scripts", text: $query).padding().background(
+                TextField("Search sources, notes and scripts", text: $query).padding().background(
                     .white, in: RoundedRectangle(cornerRadius: 14)
                 ).padding(.horizontal, 20)
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text("Notebook").font(.system(size: 41, weight: .heavy, design: .rounded)).tracking(-1.8)
+                        Text(filter == "Research" ? "Research" : "Notebook").font(.system(size: 41, weight: .heavy, design: .rounded)).tracking(-1.8)
                         Spacer()
-                        Caption("\(book.ideas.count) saved")
+                        if filter == "Research" {
+                            sourcePicker
+                        } else {
+                            Caption("\(visible.count) saved")
+                        }
                     }.padding(.top, 10)
                     if !book.ideas.isEmpty {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 6) {
                                 ForEach(filters, id: \.self) { f in
-                                    Button(f) { filter = f }.font(.subheadline.bold()).padding(.horizontal, 14)
+                                    Button(f) { filter = f; selectedSource = nil }.font(.subheadline.bold()).padding(.horizontal, 14)
                                         .padding(.vertical, 10)
                                         .background(
                                             filter == f ? Color.ink : Color.line.opacity(0.55), in: Capsule()
@@ -187,25 +218,38 @@ struct Home: View {
                     if book.ideas.isEmpty {
                         welcome
                     } else if visible.isEmpty {
-                        Text("No matching ideas.").foregroundStyle(Color.pencil).padding(.vertical, 36)
+                        Text(filter == "Research" && query.isEmpty && selectedSource == nil
+                            ? "Share a post, passage or video to Someplace to keep it here." : "No matching ideas.").foregroundStyle(Color.pencil).padding(.vertical, 36)
                     }
                     ForEach(visible) { idea in
-                        Button {
-                            start(idea)
-                        } label: {
-                            IdeaRow(item: idea, disk: book.disk)
-                        }.buttonStyle(.plain)
-                            .contextMenu {
-                                Button(idea.pinned ? "Unpin" : "Pin to top", systemImage: "pin") {
-                                    do {
-                                        var copy = idea
-                                        copy.pinned.toggle()
-                                        try book.save(copy)
-                                        book.reload()
-                                    } catch { book.problem = error.localizedDescription }
+                        HStack(spacing: 8) {
+                            Button {
+                                start(idea)
+                            } label: {
+                                IdeaRow(item: idea, disk: book.disk, research: filter == "Research")
+                                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                            }.buttonStyle(.plain)
+                                .contextMenu {
+                                    Button(idea.pinned ? "Unpin" : "Pin to top", systemImage: "pin") {
+                                        do {
+                                            var copy = idea
+                                            copy.pinned.toggle()
+                                            try book.save(copy)
+                                            book.reload()
+                                        } catch { book.problem = error.localizedDescription }
+                                    }
+                                    Button("Delete", systemImage: "trash", role: .destructive) { removing = idea }
                                 }
-                                Button("Delete", systemImage: "trash", role: .destructive) { removing = idea }
+                            if idea.researchSource != nil {
+                                Button { start(idea, speak: true) } label: {
+                                    Image(systemName: "mic.fill").font(.title3.weight(.medium))
+                                        .foregroundStyle(Color.ink).frame(width: 46, height: 46)
+                                        .background(Color.golden.opacity(0.42), in: Circle())
+                                }.buttonStyle(.plain)
+                                    .accessibilityLabel("Add voice note to \(idea.label)")
+                                    .accessibilityHint("Starts recording on this saved item")
                             }
+                        }.pageCard()
                     }
                 }.padding(.horizontal, 20).padding(.bottom, 24)
             }.scrollDismissesKeyboard(.immediately).refreshable { book.reload() }
@@ -225,20 +269,27 @@ struct Home: View {
             }.padding(.horizontal, 20).padding(.vertical, 10)
         }.foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
             .onChange(of: phase) { _, p in if p == .active && editing == nil { book.reload() } }
+            .onChange(of: book.ideas) { _, _ in
+                if let selectedSource, !sources.contains(selectedSource) { self.selectedSource = nil }
+            }
             .onOpenURL { url in if editing != nil { queuedURL = url } else { read(url) } }
             .fullScreenCover(
                 item: $editing,
                 onDismiss: {
-                    filter = "All"
-                    query = ""
+                    if filter != "Research" {
+                        filter = "All"
+                        query = ""
+                    }
                     book.reload()
                     if let url = queuedURL {
                         queuedURL = nil
                         read(url)
                     }
                 }
-            ) { idea in
-                if let disk = book.disk { Editor(idea: idea, disk: disk, book: book, speak: capturing) }
+            ) { request in
+                if let disk = book.disk {
+                    Editor(idea: request.idea, disk: disk, book: book, speak: request.speak)
+                }
             }
             .sheet(isPresented: $help) { Help() }
             .fileImporter(
@@ -273,7 +324,7 @@ struct Home: View {
                     Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot)
                 }
                 Text("What’s on\nyour mind?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
-                Text("Write it down, say it out loud or save a Reel with a note about why you liked it.").foregroundStyle(
+                Text("Save a post, jot down a thought or record why it caught your eye.").foregroundStyle(
                     Color.pencil
                 ).fixedSize(horizontal: false, vertical: true)
                 Divider()
@@ -298,7 +349,7 @@ struct Home: View {
                     Image(systemName: "square.and.arrow.up").font(.title2).frame(width: 42, height: 42).background(
                         Color.sheet, in: Circle())
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Save from Instagram").font(.headline)
+                        Text("Save from other apps").font(.headline)
                         Text("Share → Someplace").font(.subheadline).foregroundStyle(Color.pencil)
                     }
                     Spacer()
@@ -311,12 +362,18 @@ struct Home: View {
 struct IdeaRow: View {
     let item: Idea
     let disk: Notebook?
+    let research: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 if item.pinned { Image(systemName: "pin.fill").foregroundStyle(Color.redInk) }
-                Text(item.stage.uppercased()).font(.caption.bold().monospaced()).tracking(1.2).foregroundStyle(
-                    Color.redInk)
+                if research, let source = item.researchSource {
+                    Label(source, systemImage: !item.source.isEmpty ? "link" : (item.reference == nil ? "text.quote" : "film"))
+                        .font(.subheadline.bold()).lineLimit(1).foregroundStyle(Color.redInk)
+                } else {
+                    Text(item.stage.uppercased()).font(.caption.bold().monospaced()).tracking(1.2)
+                        .foregroundStyle(Color.redInk)
+                }
                 Spacer()
                 Text(Date(timeIntervalSince1970: item.modified), format: .dateTime.day().month()).font(.caption)
                     .foregroundStyle(Color.pencil)
@@ -334,22 +391,34 @@ struct IdeaRow: View {
             }
             if !item.notes.isEmpty && item.label != item.notes {
                 Text(item.notes).lineLimit(2).foregroundStyle(Color.pencil)
+            } else if item.notes.isEmpty, item.title.isEmpty, let url = Idea.link(item.source) {
+                Text(url.host.map { $0 + url.path } ?? item.source)
+                    .font(.subheadline).foregroundStyle(Color.pencil).lineLimit(1).truncationMode(.middle)
             }
-            HStack(spacing: 14) {
-                if let url = Idea.link(item.source) {
-                    Label(Idea.instagram(url) ? "Instagram" : (url.host ?? "Link"), systemImage: "link").lineLimit(
-                        1)
+            if research {
+                if !item.voice.isEmpty {
+                    Label(item.voice.count == 1 ? "1 voice note" : "\(item.voice.count) voice notes",
+                          systemImage: "waveform")
+                        .font(.subheadline).foregroundStyle(Color.pencil)
                 }
-                if !item.voice.isEmpty { Label("\(item.voice.count)", systemImage: "waveform") }
-                if !item.shots.isEmpty {
-                    Label("\(item.shots.filter(\.done).count)/\(item.shots.count)", systemImage: "checkmark.circle")
-                }
-                if !item.takes.isEmpty { Label("\(item.takes.count)", systemImage: "video") }
-                if !item.script.isEmpty { Text("\(item.script.split(whereSeparator:\.isWhitespace).count) words") }
-                Spacer()
-                Image(systemName: "arrow.up.right")
-            }.font(.subheadline).foregroundStyle(Color.pencil)
-        }.pageCard()
+            } else {
+                HStack(spacing: 14) {
+                    if let url = Idea.link(item.source) {
+                        Label(Idea.sourceName(url), systemImage: "link").lineLimit(1)
+                    } else if item.sharedText == true, item.reference == nil {
+                        Label("Text", systemImage: "text.quote")
+                    }
+                    if !item.voice.isEmpty { Label("\(item.voice.count)", systemImage: "waveform") }
+                    if !item.shots.isEmpty {
+                        Label("\(item.shots.filter(\.done).count)/\(item.shots.count)", systemImage: "checkmark.circle")
+                    }
+                    if !item.takes.isEmpty { Label("\(item.takes.count)", systemImage: "video") }
+                    if !item.script.isEmpty { Text("\(item.script.split(whereSeparator:\.isWhitespace).count) words") }
+                    Spacer()
+                    if item.researchSource == nil { Image(systemName: "arrow.up.right") }
+                }.font(.subheadline).foregroundStyle(Color.pencil)
+            }
+        }
     }
 }
 struct Help: View {
@@ -357,10 +426,12 @@ struct Help: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("From Instagram") {
+                Section("Save research") {
                     Text(
-                        "On a Reel, tap Share and open the system share sheet. In the apps row, tap More, then Edit to add Someplace to Favorites. When you see Save video, a copy stays on your phone. If Instagram only sends a link, use Add video from Photos to attach a video you have permission to save. You can also share a video directly from Photos or Files."
+                        "Share a post from X, TikTok, Instagram or a browser. In the iPhone share sheet, choose Someplace. If it’s missing, tap More, then Edit to add it to Favorites."
                     )
+                    Text("Save link keeps a bookmark. Save text keeps a passage you selected. Save video keeps a playable copy when an app shares a file.")
+                    Text("Open Research to filter by source. Tap the microphone on a saved post to explain why you kept it. The recording and transcript stay with that post.")
                 }
                 Section("Local by default") {
                     Text(

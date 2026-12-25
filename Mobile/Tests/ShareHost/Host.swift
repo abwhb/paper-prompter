@@ -51,7 +51,15 @@ import UniformTypeIdentifiers
                 return
             }
             let items: [Any]
-            if CommandLine.arguments.contains("video") {
+            if args.contains("excerpt") {
+                items = ["Start with the outcome, then explain how you got there."]
+            } else if args.contains("xpost") {
+                items = ["Look at the opening line. https://x.com/studio/status/12345?s=20&t=share"]
+            } else if args.contains("tiktok") {
+                items = [file, "Match the cut to the beat. https://vm.tiktok.com/ZDemo/?_r=1&_t=demo"]
+            } else if args.contains("web") {
+                items = [URL(string: "https://example.org/research?page=2#methods")!, "Check the methodology."]
+            } else if args.contains("video") {
                 items = [file]
             } else if CommandLine.arguments.contains("both") {
                 items = [file, example]

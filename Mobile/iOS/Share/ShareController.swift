@@ -65,7 +65,7 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         choose.tintColor = red
         choose.isHidden = true
         choose.addTarget(self, action: #selector(pick), for: .touchUpInside)
-        let stack = UIStackView(arrangedSubviews: [bar, headline, preview, hint, choose, angle, save])
+        let stack = UIStackView(arrangedSubviews: [bar, headline, preview, hint, angle, save, choose])
         stack.spacing = 14
         stack.axis = .vertical
         let scroll = UIScrollView()
@@ -159,19 +159,18 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         spinner.stopAnimating()
         let hasLink = !item.source.isEmpty
         let hasContent = hasLink || !item.notes.isEmpty
-        choose.isHidden = false
+        choose.isHidden = item.sharedText == true && error == nil
         save.isEnabled = hasContent
-        save.setTitle(hasLink ? "Save link" : "Save idea", for: .normal)
-        headline.text = hasLink ? "Save a link" : "Save to notebook"
+        save.setTitle(hasLink ? "Save link" : (item.sharedText == true ? "Save text" : "Save idea"), for: .normal)
+        headline.text = hasContent ? "Save to Research" : "Save to notebook"
         if let error {
             hint.text = hasLink ? "The video couldn’t be saved. You can still keep the link." : error
             return
         }
         if let url = Idea.link(item.source) {
-            let message = Idea.instagram(url)
-                ? "Instagram shared a link. The video stays on Instagram."
-                : "The original page will open online."
-            hint.text = message + "\n" + item.source
+            let summary = item.notes.isEmpty ? item.source : item.notes + "\n" + item.source
+            hint.text = "\(Idea.sourceName(url)) · Opens online\n\(summary)"
+            angle.placeholder = "Why save this? (optional)"
         } else {
             hint.text = hasContent ? item.notes : "Choose a video to save a local copy."
         }
@@ -210,13 +209,14 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
                     try? FileManager.default.removeItem(at: scratch.folder(id))
                     return
                 }
+                self.item.sharedText = nil
                 self.item.reference = name
                 self.spinner.stopAnimating()
                 self.headline.text = "Save video"
                 self.hint.text =
                     self.item.source.isEmpty
                     ? "Keep a copy in Someplace for offline playback."
-                    : "Keep the video and its source link together."
+                    : "Keep the video and its \(self.item.researchSource ?? "source") link together."
                 self.save.setTitle("Save video", for: .normal)
                 self.save.isEnabled = true
                 if let image = await VideoImport.thumbnail(scratch.media(self.item, name)), !self.cancelled {

@@ -1,6 +1,6 @@
 # Someplace
 
-Someplace is an open-source notebook for creators. Save a Reel alongside the reason you liked it. Jot down a thought or leave yourself a voice note. When you’re ready to film, turn your notes into a script and read it to camera.
+Someplace is an open-source notebook for creators. Save a post, video or passage while you’re researching. Leave a voice note about what you want to remember. When you’re ready to film, turn your notes into a script and read it to camera.
 
 Your notebook lives on your phone. No account required. The source is available under the [MIT license](../LICENSE). The planned App Store version is a one-time purchase.
 
@@ -18,14 +18,16 @@ Record up to three minutes at a time. When you stop, the app saves the recording
 
 Both apps include [multilingual Whisper Base](https://github.com/openai/whisper) in a [60 MB quantized file](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base-q5_1.bin) and run it on the CPU with [whisper.cpp](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6). There is no first-run download, speech API, account or usage fee. Whisper transcribes speech. It does not write or rewrite scripts. Accuracy varies by language, recording conditions and speaker. [Licenses](Offline/model/NOTICES.txt).
 
-## Save a Reel and remember why
+## Keep your research together
 
-1. On a Reel, tap **Share** and open the iPhone share sheet. Choose **Someplace**. If it’s missing, swipe to the end of the apps row and use **More → Edit** to add Someplace to Favorites.
-2. If the sender includes a playable video file, tap **Save video**. Someplace stores a local copy with any accompanying Reel link. You can skip Photos.
-3. If you see **Save link**, write what caught your eye and save the bookmark. Watching it requires the original post to stay available. Instagram’s **Download** button alone doesn’t tell you what it will send to the share sheet.
-4. If Instagram only offers **Copy link**, paste it into **New idea → Add a link or video** in Someplace.
+1. On X, TikTok, Instagram, a browser or another app that shares links, text or videos, choose **Share → Someplace**. On iPhone, use **More → Edit** in the apps row to add Someplace to Favorites.
+2. On iPhone, **Save link** keeps a bookmark and any supplied caption. **Save video** keeps the actual file alongside its source when the sender includes a playable copy. **Save text** keeps a selected passage. You can leave the title blank.
+3. Open **Research**. Tap the microphone on a saved item on iPhone, or **Record** on Android. Explain why you saved it, then stop. The audio and searchable transcript stay with that item. On iPhone, recording starts in Someplace because [Apple restricts microphone use in share extensions](https://developer.apple.com/library/archive/documentation/General/Conceptual/ExtensibilityPG/ExtensionOverview.html).
+4. Search for a phrase, source or handle. Use **All sources** in the iPhone Research view to narrow the list to one site. Ordinary typed notes stay in the main notebook.
 
-Open the idea and tap **Speak** to add a voice note and transcript. If you already have an authorized copy of the video, you can attach it later from the Notes tab.
+Someplace recognizes X and Twitter, TikTok, Instagram, YouTube, Threads, Reddit, LinkedIn, Facebook, Pinterest and Bluesky. Other sites display their domain. The app reads what the sender provides locally, without accounts, remote link previews or redirect lookups. A link can require internet access and permission to view the original. A bookmark cannot play offline.
+
+If a service only offers **Copy link**, paste it into **New idea → Add a link or video** on iPhone. If you already have an authorized copy of a clip, you can attach it from the Notes tab.
 
 ![iPhone simulator showing a test link shared to Someplace, the link preview and a saved note about a camera cut](Brand/Share.png)
 
@@ -66,13 +68,15 @@ With CMake, Xcode 26 or newer and the iOS SDK installed, run the setup command f
 Mobile/Offline/prepare.sh
 ```
 
-Open [PaperPrompter.xcodeproj](iOS/PaperPrompter.xcodeproj). Choose the PaperPrompter scheme and an iPhone simulator running iOS 17 or newer. Run Product → Test. On a real phone, check Instagram sharing, camera recording and voice notes in airplane mode.
+Open [PaperPrompter.xcodeproj](iOS/PaperPrompter.xcodeproj). Choose the PaperPrompter scheme and an iPhone simulator running iOS 17 or newer. Run Product → Test. On a real phone, check social sharing, camera recording and voice notes in airplane mode.
 
 For a device build, select your developer team for the app and share extension. Set the same unique base identifier in PAPER_ID for both targets in Debug and Release. The extension adds .Share. Register the matching App Group (group. followed by your base identifier), replace the group string in [Paper.entitlements](iOS/Paper.entitlements), and enable that group on both targets. Keep signing assets out of Git.
 
-To exercise the share sheet, use a dedicated, booted iPhone simulator in English with FFmpeg and Python 3 installed on your Mac. From the repository root run `Mobile/Tests/share-extension.sh SIMULATOR_UDID`. The temporary sender offers a silent MP4, a fictional Reel link and captions in different combinations. It also simulates a missing file, a second file representation and HTML mislabeled as video. The test checks the saved link and caption, opens the videos, removes the sender, then compares and decodes the copies. It leaves the test ideas in the simulator. To test the link and Photos picker together, run the same command with `TEST_PHOTOS=1` on a fresh simulator with an empty photo library. This adds a four-second test pattern to Photos. Neither test signs in to Instagram.
+For a dedicated simulator only, run `TEST_DENIED_MIC=1 Mobile/Tests/voice-notes.sh SIMULATOR_UDID` to deny microphone access and test the voice button, filter, permission message and transcription of a public sample. This leaves microphone access denied on that simulator.
 
-For a live check, share an authorized Reel directly from Instagram to Someplace without tapping **Download**. Record the iOS and Instagram versions and whether the extension offers **Save link** or **Save video**. For a video, close Instagram, turn on airplane mode and reopen the idea in **Videos**. Play through the end. Repeat with downloads disabled. The simulator can verify how Someplace handles an attachment, but only a device check can establish which representations Instagram sends.
+To exercise the share sheet, use a dedicated, booted iPhone simulator in English with FFmpeg and Python 3 installed on your Mac. From the repository root run `Mobile/Tests/share-extension.sh SIMULATOR_UDID`. The temporary sender supplies a silent MP4, fictional Instagram, TikTok, X and web links, captions and a selected passage in different combinations. It also simulates a missing file, a second file representation and HTML mislabeled as video. The test checks the saved link and caption, opens the videos, removes the sender, then compares and decodes the copies. It leaves the test ideas in the simulator. To test the link and Photos picker together, run the same command with `TEST_PHOTOS=1` on a fresh simulator with an empty photo library. This adds a four-second test pattern to Photos. Neither test signs in to Instagram.
+
+For a live check, share a post from X, a video from TikTok and an authorized Instagram Reel directly to Someplace without tapping **Download**. Record the iOS and sender versions and whether the extension offers **Save link** or **Save video**. For a video, close Instagram, turn on airplane mode and reopen the idea in **Videos**. Play through the end. Repeat with downloads disabled. The simulator can verify how Someplace handles an attachment, but only a device check can establish which representations Instagram sends.
 
 For the offline voice test, install the app on that simulator first, then run `Mobile/Tests/voice-notes.sh SIMULATOR_UDID`. It converts the speech sample supplied by whisper.cpp to AAC, checks retry, silence and cancellation on a three-minute clip, verifies the saved audio and text and removes its temporary entries.
 

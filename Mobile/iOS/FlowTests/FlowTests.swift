@@ -54,6 +54,10 @@ final class FlowTests: XCTestCase {
 
 #if PAPER_SHARE_TEST
     final class ShareTests: XCTestCase {
+        func testSelectedText() throws { try checkShare("excerpt") }
+        func testXPostWithCaption() throws { try checkShare("xpost") }
+        func testTikTokMovieWithShortLink() throws { try checkShare("tiktok") }
+        func testWebWithSeparateTitle() throws { try checkShare("web") }
         func testCombinedRepresentations() throws { try checkShare("combined") }
         func testFileURLAndCaption() throws { try checkShare("file-url") }
         func testAlternateFileAfterFailedDelivery() throws { try checkShare("alternate") }
@@ -67,7 +71,13 @@ final class FlowTests: XCTestCase {
             func testAttachVideoToURL() throws { try checkShare("photos") }
         #endif
         private func checkShare(_ kind: String) throws {
-            let movie = !["link", "url", "broken", "invalid"].contains(kind)
+            let movie = !["link", "url", "broken", "invalid", "xpost", "web", "excerpt"].contains(kind)
+            let site = ["excerpt": "Text", "xpost": "X", "tiktok": "TikTok", "web": "example.org"][kind] ?? "Instagram"
+            let original = [
+                "xpost": "https://x.com/studio/status/12345",
+                "tiktok": "https://vm.tiktok.com/ZDemo/",
+                "web": "https://example.org/research?page=2#methods",
+            ][kind] ?? "https://www.instagram.com/reel/DEMO/"
             let receiver = XCUIApplication()
             receiver.launch()
             XCTAssertTrue(receiver.buttons["New idea"].waitForExistence(timeout: 8))
@@ -96,7 +106,7 @@ final class FlowTests: XCTestCase {
             menu.lifetime = .keepAlways
             add(menu)
             target.tap()
-            let button = host.buttons[movie ? "Save video" : "Save link"]
+            let button = host.buttons[movie ? "Save video" : (kind == "excerpt" ? "Save text" : "Save link")]
             if kind == "photos" {
                 let addVideo = host.buttons["Add video from Photos"]
                 guard addVideo.waitForExistence(timeout: 6) else { return XCTFail("No Photos option") }
@@ -118,10 +128,13 @@ final class FlowTests: XCTestCase {
                 return
             }
             XCTAssertTrue(button.isEnabled)
-            if !movie {
+            if kind == "excerpt" {
+                XCTAssertFalse(host.buttons["Save link"].exists)
+                XCTAssertFalse(host.buttons["Save video"].exists)
+            } else if !movie {
                 XCTAssertTrue(host.buttons["Add video from Photos"].exists)
                 XCTAssertFalse(host.buttons["Save video"].exists)
-                let message = ["broken", "invalid"].contains(kind) ? "The video couldn’t be saved" : "The video stays on Instagram"
+                let message = ["broken", "invalid"].contains(kind) ? "The video couldn’t be saved" : "\(site) · Opens online"
                 XCTAssertTrue(host.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch.exists)
             }
             let shot = XCTAttachment(screenshot: host.screenshot())
@@ -136,15 +149,27 @@ final class FlowTests: XCTestCase {
             XCTAssertTrue(button.waitForNonExistence(timeout: 5))
             let app = XCUIApplication()
             app.launch()
-            if movie { app.buttons["Videos"].tap() }
-            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", unique)).firstMatch
+            if ["xpost", "tiktok", "web", "excerpt"].contains(kind) {
+                app.buttons["Research"].tap()
+                XCTAssertTrue(app.buttons["Add voice note to " + unique].waitForExistence(timeout: 4))
+            } else if movie { app.buttons["Videos"].tap() }
+            let row = app.buttons.matching(NSPredicate(
+                format: "label CONTAINS %@ AND NOT (label BEGINSWITH %@)", unique, "Add voice note to ")
+            ).firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 6))
+            if kind != "video" { XCTAssertTrue(row.label.contains(site), row.label) }
             row.tap()
-            XCTAssertTrue(app.textFields["Paste a Reel or web link"].waitForExistence(timeout: 5))
+            if kind == "excerpt" {
+                XCTAssertTrue(app.buttons["Voice note"].waitForExistence(timeout: 4))
+                XCTAssertFalse(app.buttons["Play saved video"].exists)
+                return
+            }
+            XCTAssertTrue(app.textFields["Paste a post or web link"].waitForExistence(timeout: 5))
             if kind != "video" {
                 XCTAssertEqual(
-                    app.textFields["Paste a Reel or web link"].value as? String,
-                    "https://www.instagram.com/reel/DEMO/")
+                    app.textFields["Paste a post or web link"].value as? String,
+                    original)
+                XCTAssertTrue(app.buttons["Open " + site + " link"].exists || app.links["Open " + site + " link"].exists)
             }
             if movie {
                 let play = app.buttons["Play saved video"]
@@ -175,6 +200,43 @@ final class FlowTests: XCTestCase {
 
 #if OFFLINE_SPEECH_TEST
 final class OfflineNoteTests: XCTestCase {
+    func testResearchFilterAndVoiceAction() {
+        let app = XCUIApplication()
+        app.launch()
+        guard app.buttons["Research"].waitForExistence(timeout: 6) else { return XCTFail("Missing Research") }
+        app.buttons["Research"].tap()
+        let x = app.buttons["Add voice note to A line worth keeping"]
+        let tiktok = app.buttons["Add voice note to A quiet moment"]
+        XCTAssertTrue(x.waitForExistence(timeout: 5))
+        XCTAssertTrue(tiktok.exists)
+        let card = XCTAttachment(screenshot: app.screenshot())
+        card.name = "Research"
+        card.lifetime = .keepAlways
+        add(card)
+        let menu = app.buttons["Filter by source"]
+        guard menu.exists else { print(app.debugDescription); return XCTFail("Missing source menu") }
+        menu.tap()
+        guard app.buttons["X"].waitForExistence(timeout: 5) else {
+            print(app.debugDescription)
+            return XCTFail("Missing X source")
+        }
+        app.buttons["X"].tap()
+        XCTAssertTrue(tiktok.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(x.exists)
+        #if RESEARCH_DENIED_MIC && targetEnvironment(simulator)
+            x.tap()
+            guard app.staticTexts["Enable Microphone in Settings to record."].waitForExistence(timeout: 8) else {
+                print(app.staticTexts.allElementsBoundByIndex.map { $0.label }.suffix(14))
+                return XCTFail("The selected post did not request voice recording")
+            }
+            XCTAssertEqual(app.textFields["Paste a post or web link"].value as? String, "https://x.com/studio/status/12345")
+            app.buttons["Notebook"].tap()
+            XCTAssertTrue(x.waitForExistence(timeout: 5))
+            XCTAssertFalse(tiktok.exists)
+        #endif
+        app.terminate()
+    }
+
     func testSilenceAndCancellation() {
         let app = XCUIApplication()
         app.launch()

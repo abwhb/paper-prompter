@@ -7,7 +7,7 @@ let two = try Notebook(root: path)
 var a = Idea.fromShare("Watch the cut. https://www.instagram.com/reel/ABC/?igsh=secret&utm_medium=copy")
 precondition(a.source == "https://www.instagram.com/reel/ABC/" && a.notes == "Watch the cut.")
 precondition(Idea.link("javascript:alert(1)") == nil && Idea.link("https://instagram.com@evil.org") == nil)
-precondition(!Idea.instagram(URL(string: "https://instagram.com.example.org")!))
+precondition(Idea.platform(URL(string: "https://instagram.com.example.org")!) == nil)
 a.shots = [Shot(text: "Record the close", done: true)]
 a.script = "# HOOK: Test\n**Ready?** / Go.\n[show: cue]\n# ENDING: Finish\nThanks."
 a.voice = ["audio.m4a"]
@@ -91,3 +91,60 @@ precondition(pathOnly.source.isEmpty && pathOnly.notes.isEmpty && pathOnly.media
 precondition(Idea.sharedReference(["Just a thought"]).notes == "Just a thought")
 precondition(Idea.sharedReference([String(repeating: "a", count: 512_000), bareReel]).source == a.source)
 print("Passed mixed Reel representations, tracking removal, link-only and local-path handling")
+
+let researchFixtures = [
+    ("https://x.com/studio/status/345?s=20&t=click#post", "X", "https://x.com/studio/status/345#post"),
+    ("https://mobile.twitter.com/name/status/12?s=1", "X", "https://mobile.twitter.com/name/status/12"),
+    ("https://t.co/example", "X", "https://t.co/example"),
+    ("https://x.com/search?q=notes&t=recent", "X", "https://x.com/search?q=notes&t=recent"),
+    ("https://vm.tiktok.com/ZDemo/?_r=1&_t=xx", "TikTok", "https://vm.tiktok.com/ZDemo/"),
+    ("https://www.tiktok.com/@demo/video/12?lang=en&sender_web_id=private&share_app_id=1",
+     "TikTok", "https://www.tiktok.com/@demo/video/12?lang=en"),
+    ("https://youtu.be/clip?si=x&t=73#test", "YouTube", "https://youtu.be/clip?t=73#test"),
+    ("https://m.youtube.com/watch?v=vv&feature=shared&list=one&index=4",
+     "YouTube", "https://m.youtube.com/watch?v=vv&list=one&index=4"),
+    ("https://www.reddit.com/r/study/comments/id?UTM_SOURCE=test&sort=old",
+     "Reddit", "https://www.reddit.com/r/study/comments/id?sort=old"),
+    ("https://www.threads.net/@study/post/x?igsh=private", "Threads", "https://www.threads.net/@study/post/x"),
+    ("https://www.threads.com/@study/post/x", "Threads", "https://www.threads.com/@study/post/x"),
+    ("https://www.linkedin.com/posts/abc?ref=one%26two&ref=2&utm_medium=test",
+     "LinkedIn", "https://www.linkedin.com/posts/abc?ref=one%26two&ref=2"),
+    ("https://m.facebook.com/watch?v=500&fbclid=abc", "Facebook", "https://m.facebook.com/watch?v=500"),
+    ("https://pin.it/a12", "Pinterest", "https://pin.it/a12"),
+    ("https://bsky.app/profile/example.org/post/demo", "Bluesky", "https://bsky.app/profile/example.org/post/demo"),
+    ("https://www.example.org/read?si=abc&utm_keep=a%26b#methods", "example.org",
+     "https://www.example.org/read?si=abc&utm_keep=a%26b#methods"),
+    ("https://x.com.example.org/s/status/78?t=keep", "x.com.example.org", "https://x.com.example.org/s/status/78?t=keep"),
+    ("https://notiktok.com/post?_t=keep", "notiktok.com", "https://notiktok.com/post?_t=keep"),
+]
+for (link, site, expected) in researchFixtures {
+    let entry = Idea.sharedReference(["Why this works", link])
+    precondition(entry.researchSource == site && entry.source == expected, "Bad source for " + site)
+    precondition(entry.matches(site) && entry.notes == "Why this works" && entry.media.isEmpty)
+    let restored = try Idea.imported(entry.portable())
+    precondition(restored.source == expected && restored.researchSource == site)
+    precondition(Idea.sharedReference([link, "Why this works"]).notes == entry.notes)
+}
+precondition(Idea.fromShare("https://x.com/studio/status/123").label == "Post by @studio")
+precondition(Idea.fromShare("https://www.tiktok.com/@demo/video/12").label == "TikTok by @demo")
+precondition(Idea.fromShare("Just notes").researchSource == nil)
+var referenceOnly = Idea()
+referenceOnly.reference = "film.mp4"
+precondition(referenceOnly.researchSource == "Video")
+print("Passed \(researchFixtures.count) research link cases, independent captions, source labels and transfers")
+
+let article = "https://example.org/wiki/Paper_(book)"
+precondition(Idea.fromShare(article).source == article)
+precondition(Idea.fromShare("Cite this (" + article + ").").source == article)
+precondition(Idea.fromShare("Cite this <" + article + ">").notes == "Cite this")
+precondition(Idea.fromShare("Compare “https://x.com/w/status/20?s=4”").source == "https://x.com/w/status/20")
+precondition(Idea.fromShare("An idea about Twitter").matches("twitter"))
+precondition(Idea.fromShare("https://x.com/studio/status/123").matches("twitter"))
+print("Passed quoted links, balanced parentheses and source search")
+
+let quote = Idea.sharedReference(["A line from an article."])
+let restoredQuote = try Idea.imported(quote.portable())
+precondition(restoredQuote.notes == quote.notes && restoredQuote.researchSource == "Text")
+precondition(Idea.sharedReference([""]).researchSource == nil && Idea().researchSource == nil)
+precondition(Idea.sharedReference(["caption", bareReel]).sharedText == nil)
+print("Passed shared excerpt transfer and ordinary note separation")

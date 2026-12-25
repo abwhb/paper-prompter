@@ -18,6 +18,8 @@ struct Idea: Identifiable, Codable, Equatable {
     var pinned = false
     var voice: [String] = []
     var reference: String?
+    // Optional so older notebooks and text-only draft transfers keep working.
+    var sharedText: Bool?
     var takes: [String] = []
 
     var label: String {
@@ -29,7 +31,7 @@ struct Idea: Identifiable, Codable, Equatable {
             }
         }
         if let url = Self.link(source) {
-            return Self.instagram(url) ? "Instagram idea" : (url.host ?? "Saved link")
+            return Self.sourceTitle(url)
         }
         if !voice.isEmpty { return "Voice note" }
         return reference != nil ? "Video idea" : "Untitled idea"
@@ -39,9 +41,68 @@ struct Idea: Identifiable, Codable, Equatable {
             ? "Filmed" : script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Idea" : "Script"
     }
     var media: [String] { voice + takes + [reference].compactMap { $0 } }
-    static func instagram(_ u: URL) -> Bool {
-        let h = u.host?.lowercased() ?? ""
-        return h == "instagram.com" || h.hasSuffix(".instagram.com")
+    // A reference works without contacting the service, including short links.
+    // Use DNS boundaries so "x.com.example.org" never looks like an X post.
+    private static let sites: [(String, [String])] = [
+        ("X", ["x.com", "twitter.com", "t.co"]),
+        ("TikTok", ["tiktok.com"]),
+        ("Instagram", ["instagram.com"]),
+        ("YouTube", ["youtube.com", "youtu.be"]),
+        ("Threads", ["threads.net", "threads.com"]),
+        ("Reddit", ["reddit.com", "redd.it"]),
+        ("LinkedIn", ["linkedin.com", "lnkd.in"]),
+        ("Facebook", ["facebook.com", "fb.watch"]),
+        ("Pinterest", ["pinterest.com", "pin.it"]),
+        ("Bluesky", ["bsky.app"]),
+    ]
+    static func platform(_ url: URL) -> String? {
+        let host = url.host?.lowercased() ?? ""
+        return sites.first { entry in
+            entry.1.contains { host == $0 || host.hasSuffix("." + $0) }
+        }?.0
+    }
+    static func sourceName(_ url: URL) -> String {
+        if let site = platform(url) { return site }
+        let host = url.host?.lowercased() ?? "Web"
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+    static func sourceTitle(_ url: URL) -> String {
+        let parts = url.path.split(separator: "/")
+        switch platform(url) {
+        case "X":
+            if parts.count >= 3, parts[1] == "status", parts[0] != "i",
+                parts[0].wholeMatch(of: #/[A-Za-z0-9_]{1,15}/#) != nil {
+                return "Post by @" + parts[0]
+            }
+            return "X link"
+        case "TikTok", "Threads":
+            let name = sourceName(url)
+            if let user = parts.first, user.wholeMatch(of: #/@[A-Za-z0-9_.]{1,40}/#) != nil {
+                return name + " by " + user
+            }
+            return name + " link"
+        case "Instagram": return parts.contains("reel") ? "Instagram Reel" : "Instagram post"
+        case "YouTube": return parts.first == "shorts" ? "YouTube Short" : "YouTube link"
+        case "Reddit" where parts.count > 1 && parts[0] == "r"
+            && parts[1].wholeMatch(of: #/[A-Za-z0-9_]{1,40}/#) != nil:
+            return "Post in r/" + parts[1]
+        case .some(let name): return name + " link"
+        case nil: return sourceName(url)
+        }
+    }
+    var researchSource: String? {
+        if let url = Self.link(source) { return Self.sourceName(url) }
+        if reference != nil { return "Video" }
+        return sharedText == true ? "Text" : nil
+    }
+    func matches(_ query: String) -> Bool {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if term.isEmpty { return true }
+        let site = researchSource
+        if term.lowercased() == "twitter", site == "X" { return true }
+        return [title, notes, script, source, site ?? "", label].contains {
+            $0.localizedCaseInsensitiveContains(term)
+        }
     }
     static func link(_ text: String) -> URL? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -51,24 +112,59 @@ struct Idea: Identifiable, Codable, Equatable {
         return c.url
     }
     static func normalized(_ url: URL) -> String {
-        guard instagram(url), var c = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
-            return url.absoluteString
+        guard let site = platform(url), var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+            let query = c.percentEncodedQuery else { return url.absoluteString }
+        var omit: Set<String> = ["fbclid"]
+        switch site {
+        case "Instagram", "Threads":
+            omit.formUnion(["igsh", "igshid", "ig_rid"])
+        case "X" where c.path.wholeMatch(of: #//(?:[^/]+|i/web)/status/[0-9]+(?:/.*)?/#) != nil:
+            omit.formUnion(["s", "t"])
+        case "TikTok":
+            omit.formUnion(["_r", "_t", "share_app_id", "share_link_id", "share_item_id",
+                            "sender_device", "sender_web_id", "is_from_webapp", "is_copy_url"])
+        case "YouTube":
+            omit.insert("si")
+        default: break
         }
-        c.queryItems = c.queryItems?.filter {
-            !["igsh", "igshid", "ig_rid", "fbclid"].contains($0.name.lowercased())
-                && !$0.name.lowercased().hasPrefix("utm_")
+        // Preserve encoding, timestamps, repeated keys, fragments and other functional parameters.
+        let fields = query.components(separatedBy: "&")
+        let keep = fields.filter { field in
+            let key = String(field.prefix { $0 != "=" })
+            let name = (key.removingPercentEncoding ?? key).lowercased()
+            return !omit.contains(name) && !name.hasPrefix("utm_")
+                && !(site == "YouTube" && field.lowercased() == "feature=shared")
         }
-        if c.queryItems?.isEmpty == true { c.query = nil }
+        guard keep.count < fields.count else { return url.absoluteString }
+        c.percentEncodedQuery = keep.isEmpty ? nil : keep.joined(separator: "&")
         return c.string ?? url.absoluteString
     }
     static func fromShare(_ text: String) -> Idea {
         var idea = Idea()
         var rest = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let hit = rest.firstMatch(of: #/https?://[^\s<>"]+/#.ignoresCase()) {
-            let raw = String(hit.output).trimmingCharacters(in: CharacterSet(charactersIn: ".,;!?)»”"))
-            if let url = link(raw) {
+        for hit in rest.matches(of: #/https?://[^\s<>"“”]+/#.ignoresCase()) {
+            var raw = hit.output
+            var range = hit.range
+            // Leave the punctuation of bare URLs intact, including wiki articles
+            // ending in parentheses and query values ending in a period.
+            if range != rest.startIndex..<rest.endIndex {
+                while let last = raw.last, ".,;!?".contains(last) { raw = raw.dropLast() }
+                if range.lowerBound > rest.startIndex {
+                    let start = rest.index(before: range.lowerBound)
+                    let open = rest[start]
+                    if open == "(", raw.last == ")" {
+                        range = start..<range.upperBound
+                        raw = raw.dropLast()
+                    } else if range.upperBound < rest.endIndex,
+                        ["<>", "“”", "\"\""].contains(String(open) + String(rest[range.upperBound])) {
+                        range = start..<rest.index(after: range.upperBound)
+                    }
+                }
+            }
+            if let url = link(String(raw)) {
                 idea.source = normalized(url)
-                rest.removeSubrange(hit.range)
+                rest.removeSubrange(range)
+                break
             }
         }
         idea.notes = rest.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -78,16 +174,21 @@ struct Idea: Identifiable, Codable, Equatable {
     // a provider's temporary file path, or combine two unrelated posts.
     static func sharedReference(_ representations: [String]) -> Idea {
         var best = Idea()
+        var caption = ""
         for raw in representations where raw.utf8.count < 512_000 {
             let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, !text.lowercased().hasPrefix("file:") else { continue }
             let candidate = fromShare(text)
-            if best.source.isEmpty {
-                if !candidate.source.isEmpty || best.notes.isEmpty { best = candidate }
+            if candidate.source.isEmpty {
+                if caption.isEmpty { caption = candidate.notes }
+            } else if best.source.isEmpty {
+                best = candidate
             } else if candidate.source == best.source, best.notes.isEmpty {
                 best.notes = candidate.notes
             }
         }
+        if best.notes.isEmpty { best.notes = caption }
+        if best.source.isEmpty && !best.notes.isEmpty { best.sharedText = true }
         return best
     }
     var safeSource: String {

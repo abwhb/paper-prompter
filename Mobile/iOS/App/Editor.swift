@@ -89,7 +89,7 @@ struct Editor: View {
                         toggleVoice()
                     } label: {
                         Label(
-                            voice.recording ? "Stop \(voice.seconds)s" : "Speak",
+                            voice.recording ? "Stop \(voice.seconds)s" : (idea.researchSource == nil ? "Speak" : "Voice note"),
                             systemImage: voice.recording ? "stop.fill" : "waveform")
                     }.buttonStyle(Stamp(fill: voice.recording ? .redInk : .ink)).disabled(
                         voice.busy && !voice.recording)
@@ -170,18 +170,15 @@ struct Editor: View {
             Caption("Reference")
             HStack {
                 Image(systemName: "link").foregroundStyle(Color.redInk)
-                TextField("Paste a Reel or web link", text: $idea.source).keyboardType(.URL)
+                TextField("Paste a post or web link", text: $idea.source).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().focused($typing)
                 if let link = Idea.link(idea.source) {
                     Link(destination: link) { Image(systemName: "arrow.up.right.square").font(.title2) }
+                        .accessibilityLabel("Open \(Idea.sourceName(link)) link")
                 }
             }.padding(14).background(Color.sheet, in: RoundedRectangle(cornerRadius: 13))
             if let link = Idea.link(idea.source), idea.reference == nil {
-                Text(
-                    Idea.instagram(link)
-                        ? "Instagram · Link saved, video stays on Instagram."
-                        : "Link only · Opens in the original app or browser."
-                ).font(.caption).foregroundStyle(Color.pencil)
+                Text("\(Idea.sourceName(link)) · Opens online").font(.caption).foregroundStyle(Color.pencil)
             } else if !idea.source.isEmpty && Idea.link(idea.source) == nil {
                 Text("Use a full http or https link.").font(.caption).foregroundStyle(Color.redInk)
             }
@@ -223,7 +220,7 @@ struct Editor: View {
         if attached || showReference { reference }
         VStack(alignment: .leading, spacing: 10) {
             Caption(attached ? "What caught your eye?" : "Note to self")
-            TextField("Write a thought or tap Speak…", text: $idea.notes, axis: .vertical)
+            TextField(attached ? "Why did you save this?" : "Write a thought or tap Speak…", text: $idea.notes, axis: .vertical)
                 .lineLimit(5...20).lineSpacing(5).font(.system(size: 19, design: .serif)).focused($typing)
             if !idea.notes.isEmpty {
                 Divider()

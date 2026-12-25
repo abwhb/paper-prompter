@@ -3,7 +3,11 @@
     <string name="app_name">Someplace</string>
     <string name="save_video">Save this video in %1$s?</string>
     <string name="welcome">What’s on your mind?</string>
-    <string name="welcome_body">Jot down an idea or record a voice note. Your phone turns it into editable text offline.\n\nFound a video you like? Tap Share and choose %1$s to save the clip or link.</string>
+    <string name="welcome_body">Jot down an idea or record a voice note. Your phone turns it into editable text offline.\n\nFound a post on X, TikTok or Instagram? Share it to %1$s and tap Record to remember why you saved it.</string>
+    <string name="research_empty">Share a post, text excerpt or video to Someplace. Your saved research will appear here.</string>
+    <string name="research_no_matches">No matching research.</string>
+    <string name="research_search">Find a source, note or transcript</string>
+    <string name="research_record">Record a voice note for %1$s</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="again">Play again</string>

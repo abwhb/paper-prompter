@@ -47,8 +47,12 @@ for path in root.glob("*/idea.json"):
     title=idea.get("title","")
     if not title.startswith(("Sample movie ", "Camera angle ")): continue
     kind=title.split()[2]
-    assert idea["source"] == ("" if kind=="video" else reel), (kind, "wrong source")
-    if kind in {"url","link","broken","invalid"}:
+    expected_source = {
+        "video": "", "excerpt": "", "xpost": "https://x.com/studio/status/12345",
+        "tiktok": "https://vm.tiktok.com/ZDemo/", "web": "https://example.org/research?page=2#methods",
+    }.get(kind, reel)
+    assert idea["source"] == expected_source, (kind, "wrong source")
+    if kind in {"url","link","broken","invalid","xpost","web","excerpt"}:
         assert not idea.get("reference"), (kind, "unexpected video")
         assert list(path.parent.iterdir()) == [path], (kind, "orphaned video")
     else:
@@ -57,8 +61,13 @@ for path in root.glob("*/idea.json"):
         subprocess.run(["ffmpeg","-loglevel","error","-xerror","-i",str(movie),"-f","null","-"],check=True)
     if kind in {"combined","file-url","alternate","both","broken","invalid","link"}:
         assert idea["notes"]=="Example framing", (kind, "missing caption")
+    if kind in {"web","xpost","tiktok"}:
+        assert idea["notes"] == {"web":"Check the methodology.", "xpost":"Look at the opening line.",
+                                  "tiktok":"Match the cut to the beat."}[kind], (kind, "lost caption")
+    if kind=="excerpt":
+        assert idea.get("sharedText") and idea["notes"]=="Start with the outcome, then explain how you got there."
     found.add(kind)
-required={"url","link","broken","video","both","combined","file-url","alternate","invalid"}
+required={"excerpt","web","tiktok","xpost","url","link","broken","video","both","combined","file-url","alternate","invalid"}
 assert required.issubset(found), ("missing cases",required-found)
 print("Checked source links, link-only saves and offline playback after removing sender:", sorted(found))
 PYEOF
