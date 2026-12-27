@@ -16,7 +16,9 @@ foreach(feature WHISPER_BUILD_TESTS WHISPER_BUILD_EXAMPLES WHISPER_BUILD_SERVER 
 endforeach()
 if(ANDROID)
     # Whisper is too slow with an unoptimized debug build. Leave symbols enabled.
-    add_compile_options(-O3)
+    # Don’t ship a developer’s home path through native assertion messages.
+    get_filename_component(MOBILE_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../.." REALPATH)
+    add_compile_options(-O3 "-ffile-prefix-map=${MOBILE_ROOT}=Mobile")
 endif()
 add_subdirectory("${WHISPER_ROOT}" whisper EXCLUDE_FROM_ALL)
 add_library(voice_jni SHARED voice_jni.cpp)

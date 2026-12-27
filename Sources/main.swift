@@ -31,6 +31,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.makeKeyAndOrderFront(nil)
             window.makeFirstResponder(nil)
             studio.window = window
+            studio.inbox.showWindow = { [weak window] in
+                NSApp.activate(ignoringOtherApps: true)
+                window?.makeKeyAndOrderFront(nil)
+            }
+            studio.inbox.restore()
             studio.keyMonitor()
             menus()
             NSApp.activate(ignoringOtherApps: true)
@@ -49,7 +54,24 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         window?.makeKeyAndOrderFront(nil)
     }
-    func windowShouldClose(_ sender: NSWindow) -> Bool { NSApp.terminate(nil); return false }
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        // Never hide a live camera, microphone, recording, or an unsaved draft.
+        if let studio, studio.inbox.pair != nil, studio.capture.phase == .idle,
+           studio.capture.session == nil, !studio.capture.locked {
+            studio.save()
+            if studio.saved {
+                studio.control.pause()
+                sender.orderOut(nil)
+                return false
+            }
+        }
+        NSApp.terminate(nil)
+        return false
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { window?.makeKeyAndOrderFront(nil) }
+        return true
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard let studio else { return .terminateNow }
         if studio.capture.locked {
@@ -73,6 +95,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         return .terminateNow
     }
+    @objc func showInbox() { studio?.inbox.show() }
     @objc func updates() { if studio?.capture.locked == false { Update.check() } }
     @objc func openScript() { studio?.open() }
     @objc func newScript() { studio?.replace("") }
@@ -97,6 +120,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let file = add("File")
         file.addItem(withTitle: "New Script", action: #selector(newScript), keyEquivalent: "n").target = self
         file.addItem(withTitle: "Open a Copy…", action: #selector(openScript), keyEquivalent: "o").target = self
+        file.addItem(withTitle: "Phone Inbox…", action: #selector(showInbox), keyEquivalent: "i").target = self
         file.addItem(withTitle: "Previous Drafts…", action: #selector(drafts), keyEquivalent: "O").target = self
         file.addItem(withTitle: "Export Script…", action: #selector(exportScript), keyEquivalent: "s").target = self
         file.addItem(withTitle: "Takes Folder", action: #selector(takes), keyEquivalent: "t").target = self

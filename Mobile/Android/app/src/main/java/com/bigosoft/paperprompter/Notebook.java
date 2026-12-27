@@ -282,6 +282,10 @@ public final class Notebook extends Activity {
     return new File(getFilesDir(), id(item) + ".json");
   }
   private void changed() {
+    if (!deliveredSnapshot.isEmpty()) {
+      deliveredSnapshot = "";
+      updateMac("");
+    }
     dirty = true;
     loop.removeCallbacks(flush);
     loop.postDelayed(flush, 350);
@@ -416,6 +420,7 @@ public final class Notebook extends Activity {
   }
   protected void onCreate(Bundle saved) {
     super.onCreate(saved);
+    mac = new MacDelivery(this);
     voices = ((NotebookApp) getApplication()).voices;
     voices.observe(this);
     ink = getColor(R.color.ink);
@@ -605,6 +610,7 @@ public final class Notebook extends Activity {
   private void home() {
     stopVoice();
     item = null;
+    deliveredSnapshot = "";
     voiceHint = null;
     voiceClips = null;
     dirty = false;
@@ -625,6 +631,7 @@ public final class Notebook extends Activity {
     wordmark.setTextColor(ink);
     wordmark.setPadding(dp(10), 0, 0, 0);
     header.addView(wordmark);
+    macButtons(false);
     label("Notebook", 36, ink);
     File[] files = getFilesDir().listFiles((d, n) -> n.endsWith(".json"));
     if (files != null && files.length > 0) {
@@ -683,6 +690,7 @@ public final class Notebook extends Activity {
   private void edit(JSONObject idea) {
     stopPlayback();
     item = idea;
+    deliveredSnapshot = "";
     reading = false;
     dirty = false;
     layout(false);
@@ -701,6 +709,7 @@ public final class Notebook extends Activity {
                                  .putExtra(Intent.EXTRA_TITLE, "Idea.paper.json"),
           2);
     });
+    macButtons(true);
     title = field("Name your idea", "title", 1);
     title.setTextSize(23);
     source = field("Paste a post or web link", "source", 1);
@@ -838,6 +847,156 @@ public final class Notebook extends Activity {
     });
     refreshVoice();
   }
+  private static final int SCAN_MAC = 12;
+  private MacDelivery mac;
+  private Button macOptions, sendButton;
+  private TextView sendStatus;
+  private boolean savingSend;
+  private String deliveredSnapshot = "";
+
+  private void macButtons(boolean editor) {
+    LinearLayout bar = row(body);
+    if (getResources().getConfiguration().fontScale >= 1.3f) bar.setOrientation(LinearLayout.VERTICAL);
+    sendButton = editor ? button(bar, "Send to Mac", getColor(R.color.gold), Color.BLACK,
+        this::sendToMac) : null;
+    macOptions = button(bar, "Pair Mac", sheet, ink, this::manageMac);
+    sendStatus = label("", 14, pencil);
+    sendStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+    updateMac("");
+  }
+
+  private void updateMac(String message) {
+    if (macOptions == null || isDestroyed() || isFinishing()) return;
+    boolean paired = mac.paired();
+    int pending = mac.pending();
+    macOptions.setEnabled(!savingSend);
+    macOptions.setText(!paired ? "Pair Mac" : pending > 0 ? "Mac · " + pending + " queued" : "Mac settings");
+    if (sendButton != null) {
+      sendButton.setVisibility(paired ? View.VISIBLE : View.GONE);
+      sendButton.setEnabled(!savingSend && deliveredSnapshot.isEmpty());
+    }
+    if (message.isEmpty() && pending > 0) message = "Waiting for the Mac. Tap Mac for retry options.";
+    if (message.isEmpty() && sendButton != null && paired)
+      message = "Sends the title, link, notes and script only.";
+    sendStatus.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
+    sendStatus.setText(message);
+  }
+
+  private void scanMac() {
+    if (!save()) return;
+    stopVoice();
+    com.journeyapps.barcodescanner.ScanOptions scan =
+        new com.journeyapps.barcodescanner.ScanOptions()
+            .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+            .setBeepEnabled(false).setBarcodeImageEnabled(false)
+            .setPrompt("Scan the private code in Paper Prompter → Phone inbox");
+    startActivityForResult(scan.createScanIntent(this), SCAN_MAC);
+  }
+
+  private void manageMac() {
+    if (!mac.paired()) {
+      new AlertDialog.Builder(this).setTitle("Pair your Mac")
+          .setMessage("Join the same Wi-Fi. On your Mac open Paper Prompter → Phone inbox → Enable receiving. Scan that code here. Only ideas you send will leave this phone.")
+          .setPositiveButton("Scan code", (d, i) -> scanMac())
+          .setNegativeButton("Cancel", null).show();
+      return;
+    }
+    int count = mac.pending();
+    new AlertDialog.Builder(this).setTitle("Paired Mac · " + mac.address())
+        .setItems(new String[] {count > 0 ? "Retry " + count + " queued" : "Outbox empty",
+                     "Change local address", "Scan again", "Forget Mac…"}, (d, i) -> {
+          if (i == 0 && count > 0) flushMac();
+          else if (i == 1) {
+            EditText host = new EditText(this);
+            host.setText(mac.address());
+            host.setSingleLine(true);
+            host.setInputType(InputType.TYPE_CLASS_PHONE);
+            new AlertDialog.Builder(this).setTitle("Local IPv4 address")
+                .setMessage("Use the address shown in Phone inbox → Pair phone.")
+                .setView(host).setPositiveButton("Save", (dialog, which) -> {
+                  try {
+                    mac.setAddress(host.getText().toString());
+                    if (mac.pending() != 0) flushMac(); else updateMac("Local address updated.");
+                  } catch (Exception e) { toast("Check the local address and try again."); }
+                }).setNegativeButton("Cancel", null).show();
+          } else if (i == 2) scanMac();
+          else if (i == 3) new AlertDialog.Builder(this).setTitle("Forget this Mac?")
+              .setMessage("This removes the phone’s pairing and " + mac.pending()
+                  + " queued sends. Your notebook and previously received ideas stay on their devices.")
+              .setPositiveButton("Forget", (dialog, which) -> {
+                mac.forget();
+                MacRetry.update(this, mac);
+                deliveredSnapshot = "";
+                updateMac("Mac forgotten.");
+              }).setNegativeButton("Cancel", null).show();
+        }).setNegativeButton("Close", null).show();
+  }
+
+  private void finishScan(int result, Intent data) {
+    if (result != RESULT_OK || data == null) { updateMac("Pairing cancelled."); return; }
+    String code = com.journeyapps.barcodescanner.ScanIntentResult
+                      .parseActivityResult(result, data).getContents();
+    if (code == null || !code.startsWith("SP1|") || code.length() > 140) {
+      updateMac("Scan the code from Paper Prompter’s phone inbox.");
+      return;
+    }
+    try {
+      mac.pair(code);
+      deliveredSnapshot = "";
+      if (mac.pending() > 0) flushMac();
+      else updateMac("Paired. Open a note and tap Send to Mac.");
+    } catch (Exception e) {
+      updateMac(mac.pending() > 0 ? "Retry queued ideas or forget the previous Mac before changing."
+                                 : "Couldn’t pair. Check the code in Paper Prompter and scan again.");
+    }
+  }
+
+  private void sendToMac() {
+    if (savingSend || item == null || !deliveredSnapshot.isEmpty() || !save()) return;
+    // Never send an incomplete voice note. Wait for its transcript to be saved first.
+    if (voices.busy() && voices.owns(id(item))) {
+      toast("Wait for your voice note to finish before sending.");
+      return;
+    }
+    // Use the persisted research link (without social tracking), not the raw edit field.
+    final String[] fields = {item.optString("title"), item.optString("source"),
+        item.optString("notes"), item.optString("script")};
+    String snapshot = item.optString("id") + ":" + item.optDouble("modified");
+    savingSend = true;
+    updateMac("Saving to outbox…");
+    new Thread(() -> {
+      String error = null;
+      try {
+        mac.enqueue(fields[0], fields[1], fields[2], fields[3]);
+        MacRetry.update(getApplicationContext(), mac);
+      } catch (Exception e) {
+        error = e instanceof IOException && e.getMessage() != null ? e.getMessage()
+            : "Couldn’t queue this idea. Check storage and pairing.";
+      }
+      String issue = error;
+      runOnUiThread(() -> {
+        savingSend = false;
+        if (issue != null) { updateMac(issue); return; }
+        if (item != null && !dirty && snapshot.equals(item.optString("id") + ":" + item.optDouble("modified")))
+          deliveredSnapshot = snapshot;
+        flushMac();
+      });
+    }, "Someplace outbox").start();
+  }
+
+  private void flushMac() {
+    updateMac("Sending queued ideas…");
+    mac.flush(result -> {
+      MacRetry.update(getApplicationContext(), mac);
+      updateMac(result);
+    });
+  }
+
+  @Override protected void onResume() {
+    super.onResume();
+    if (mac.pending() > 0) flushMac();
+  }
+
   private void share(String text) {
     if (!save())
       return;
@@ -851,6 +1010,10 @@ public final class Notebook extends Activity {
   }
   protected void onActivityResult(int request, int result, Intent data) {
     super.onActivityResult(request, result, data);
+    if (request == SCAN_MAC) {
+      finishScan(result, data);
+      return;
+    }
     if (result != RESULT_OK || data == null || data.getData() == null)
       return;
     try {

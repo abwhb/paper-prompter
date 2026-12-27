@@ -281,7 +281,7 @@ private struct InputsPane: View {
             HStack {
                 Text("Recording setup").font(.title2.bold())
                 Spacer()
-                Button { capture.refresh() } label: { Image(systemName: "arrow.clockwise") }.help("Refresh devices")
+                Button { capture.refresh() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Refresh camera and microphone list").help("Refresh devices")
                     .disabled(!capture.canEditInputs)
             }
             Group {
@@ -334,10 +334,11 @@ struct Workspace: View {
     @State private var takes = [URL]()
     private var header: some View {
         HStack(spacing: 14) {
-            Image(systemName: "text.viewfinder").font(.system(size: 23, weight: .bold))
+            Image(systemName: "text.viewfinder").font(.system(size: 23, weight: .bold)).accessibilityHidden(true)
             Text("Paper Prompter").font(.custom("MarkerFelt-Wide", size: 26))
                 .background(alignment: .bottom) { Rectangle().fill(gold).frame(height: 12).rotationEffect(.degrees(-2)) }
             Spacer()
+            PhoneButton(inbox: studio.inbox)
             Button { studio.open() } label: { Label("Open script", systemImage: "doc.text") }.disabled(capture.locked)
             Button {
                 takes = studio.takes
@@ -356,12 +357,12 @@ struct Workspace: View {
                                 Label(file.lastPathComponent, systemImage: "play.circle.fill").lineLimit(1).truncationMode(.middle)
                             }
                             Spacer()
-                            Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label: { Image(systemName: "folder") }
+                            Button { NSWorkspace.shared.activateFileViewerSelecting([file]) } label: { Image(systemName: "folder") }.accessibilityLabel("Show take in Finder")
                         }
                     }
                 }.padding(20).frame(width: 425)
             }
-            Button { Update.check() } label: { Image(systemName: "arrow.down.circle") }.help("Check for updates").disabled(capture.locked)
+            Button { Update.check() } label: { Image(systemName: "arrow.down.circle") }.accessibilityLabel("Check for updates").help("Check for updates").disabled(capture.locked)
         }.buttonStyle(.plain).font(.system(size: 14, weight: .semibold)).padding(.horizontal, 25).frame(height: 65)
     }
     private var stage: some View {
@@ -374,7 +375,7 @@ struct Workspace: View {
                 Text("\(control.words) words    ·    ~\(clockText(Double(control.remaining))) left").monospacedDigit()
                 Button { studio.setFocus(!studio.focus) } label: {
                     Image(systemName: studio.focus ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                }.buttonStyle(.plain).help("Toggle focus (F)")
+                }.buttonStyle(.plain).accessibilityLabel(studio.focus ? "Exit focus view" : "Enter focus view").help("Toggle focus (F)")
             }.font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(gold)
                 .padding(.horizontal, 20).frame(height: 44)
             ZStack {
@@ -401,9 +402,9 @@ struct Workspace: View {
                     .frame(minWidth: 64)
             }.buttonStyle(Stamp(fill: gold, text: ink)).disabled(studio.paragraphs.isEmpty)
             Group {
-                Button { control.reset() } label: { Image(systemName: "arrow.counterclockwise") }.help("Restart (R)")
-                Button { control.nudge(-1) } label: { Image(systemName: "backward.end.fill") }.help("Previous line (←)")
-                Button { control.nudge(1) } label: { Image(systemName: "forward.end.fill") }.help("Next line (→)")
+                Button { control.reset() } label: { Image(systemName: "arrow.counterclockwise") }.accessibilityLabel("Restart script").help("Restart (R)")
+                Button { control.nudge(-1) } label: { Image(systemName: "backward.end.fill") }.accessibilityLabel("Previous line").help("Previous line (←)")
+                Button { control.nudge(1) } label: { Image(systemName: "forward.end.fill") }.accessibilityLabel("Next line").help("Next line (→)")
             }.buttonStyle(.plain).font(.system(size: 17))
             Spacer(minLength: 2)
             Stepper("\(Int(studio.options.speed)) wpm", value: $studio.options.speed, in: 40...280, step: 5)
@@ -499,5 +500,6 @@ struct Workspace: View {
             }.padding(.horizontal, studio.focus ? 0 : 22).padding(.bottom, studio.focus ? 0 : 20)
         }.background(Ruling()).foregroundStyle(ink).tint(ink)
             .preferredColorScheme(.light).frame(minWidth: 940, minHeight: 615)
+            .background(InboxPresenter(studio: studio, inbox: studio.inbox))
     }
 }

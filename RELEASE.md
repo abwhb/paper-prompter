@@ -6,6 +6,12 @@
 4. To distribute a notarized build, use a Developer ID Application identity and an existing notarytool keychain profile. Pass DEVELOPER_ID and NOTARY_PROFILE in your environment to `make release`. The script applies hardened runtime signing, submits the app to Apple, staples the ticket and verifies Gatekeeper assessment. Never commit credentials or certificates.
 5. Unpack the ZIP in a clean directory, verify both architectures, launch and check for update regressions. Publish only build/release/*.zip and SHA256SUMS with the matching tag. Verify the release links and checksum after downloading.
 
+## Phone inbox checks
+
+- Run `make test-phone` after the Android unit tests have populated the Gradle cache. The test uses JDK 17 or newer, the Android 36 SDK, an isolated loopback receiver, disposable keys and a scratch clipboard. Check Android QR decoding, acknowledged delivery, retry after a lost receipt, rejection of invalid messages and exact copied text.
+- On both phones, test a fresh pairing, a link with a note, a script and a resend after turning Wi-Fi off. Verify that the Mac saves each idea once without replacing a live script. Check that **Use in prompter** archives the current draft first. Revoke the pairing, then verify that old codes no longer work. Don't include a real pairing code in screenshots or bug reports.
+- With VoiceOver, verify inbox selection, receiver status, copy feedback and the delete confirmation. Check the optional iPhone QR import using AirDrop to a device you control. Delete the image afterward and revoke the test pairing.
+
 ## Recording smoke test
 
 Test denied access, a real microphone, a second camera, and a disconnected input. Record a ten-second take with a clap at each end. Play it back, check both claps against the picture and confirm the file has no text overlay. Repeat in voice-only mode. Stop during the countdown, test low storage, and check that starting a second take leaves the first one untouched. The automated tests never activate the camera or microphone.

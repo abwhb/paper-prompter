@@ -2,13 +2,24 @@
 
 **Read two openings. Keep the better one.** A native Mac teleprompter for people who write, perform and record their own videos. Bring a plain text script, choose your camera and microphone separately, and record clean audio or video without the words burned in.
 
-[Get the Mac preview](https://github.com/abwhb/paper-prompter/releases/latest) · [Mobile source](Mobile/) · [Try Sticky Notes](https://github.com/abwhb/sticky-notes) · [Report a problem](https://github.com/abwhb/paper-prompter/issues)
+[Get the Mac preview](https://github.com/abwhb/paper-prompter/releases/latest) · [Someplace on the App Store](https://apps.apple.com/app/id6851833848) · [Mobile source](Mobile/) · [Try Sticky Notes](https://github.com/abwhb/sticky-notes) · [Report a problem](https://github.com/abwhb/paper-prompter/issues)
 
 ![The Take panel alongside a centered reading stage with a highlighted phrase](docs/take.png)
 
-## On your phone
+## Bring an idea from your phone to your Mac
 
-[Someplace for iPhone and Android](Mobile/) lets you save a Reel link or a video file, add a voice note transcribed on your phone and send a script to your Mac. Start with the [sample idea](Mobile/Examples/first-take.paper.json). Mobile builds are available from source.
+Paper Prompter 2.2.1 receives links, notes and scripts from builds of Someplace that include **Send to Mac**. Check for **Pair Mac** on your iPhone or Android phone before you start. Older versions can still export a script as a file.
+
+1. Connect both devices to the same trusted local network. On the Mac, open **Phone inbox** (⌘I) and choose **Enable receiving**. Allow local network access if prompted.
+2. In Someplace, choose **Pair Mac** (in **More** on iPhone) and scan the private code. On supported Macs, **AirDrop code to my iPhone** lets you choose your own phone and import the QR image in Someplace instead. Delete the image afterward. Anyone who has this code can send to your inbox.
+3. Open a note or a saved link and tap **Send to Mac** (in **Share** on iPhone). Keep Paper Prompter running. Once the Mac saves the idea, open **Phone inbox** to review it.
+4. **Copy for ChatGPT** copies the visible text to this Mac. Paste it into the conversation you choose. **Copy link** takes just the URL. **Use in prompter** opens the script or note and backs up your previous draft.
+
+Receiving is off by default. Once enabled, it stays available from the menu bar when you close the idle window. Quit to stop receiving or use **Phone inbox → Receiver settings (…) → Turn off and revoke pairing** to invalidate the code for all phones. Your saved ideas stay on the Mac. Delete individual copies with the trash button.
+
+Transfers are encrypted over your local network. Only the selected title, source URL, notes and script travel to the Mac. Video, audio and other ideas stay on the phone. The copies do not sync. Received text is stored in your user's Application Support folder alongside your drafts. Review private information before pasting into another app. The inbox never sends a message to ChatGPT on your behalf.
+
+See the [mobile notebook](Mobile/), [Android setup and troubleshooting](Mobile/Android/LOCAL_SHARING.md) and [sample idea](Mobile/Examples/first-take.paper.json).
 
 ## Try it before turning on a camera
 
@@ -81,7 +92,7 @@ Click the reader or press Escape after typing. Drag or scroll to move manually. 
 
 ## Updates and privacy
 
-**Check for Updates** contacts the public GitHub Releases API only on request. It compares versions and opens the release page on your click. There is no background updater, analytics or script upload. Quit the app before replacing it. For a source install, run the following in the checkout.
+**Check for Updates** contacts the public GitHub Releases API only on request. It compares versions and opens the release page on your click. The optional phone inbox listens for paired devices on your local network while Paper Prompter is running. There is no background updater, analytics or automatic cloud upload. Quit the app before replacing it. For a source install, run the following in the checkout.
 
 ```sh
 git pull --ff-only

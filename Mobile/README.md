@@ -2,13 +2,21 @@
 
 Someplace is an open-source notebook for creators. Save a post, video or passage while you’re researching. Leave a voice note about what you want to remember. When you’re ready to film, turn your notes into a script and read it to camera.
 
-Your notebook lives on your phone. No account required. The source is available under the [MIT license](../LICENSE). The planned App Store version is a one-time purchase.
+Your notebook lives on your phone. No account required. The source is available under the [MIT license](../LICENSE). Download [Someplace on the App Store](https://apps.apple.com/app/id6851833848).
 
 [Support](https://abwhb.github.io/paper-prompter/someplace/) · [iPhone privacy policy](https://abwhb.github.io/paper-prompter/someplace/privacy/)
 
 ![Someplace on an iPhone simulator showing the notebook, script editor and rehearsal view](Brand/Preview.png)
 
 [Try a sample idea](Examples/first-take.paper.json) · [iPhone source](iOS/) · [Android source](Android/) · [Mac app](../)
+
+## Send to Mac in 1.1
+
+Open **Phone inbox** in [Paper Prompter 2.2.1 for Mac](https://github.com/abwhb/paper-prompter/releases/tag/v2.2.1) and enable receiving. The direct Mac preview is not notarized. On your iPhone open **More → Pair Mac**. Scan the private QR or import it using **Choose a QR image**. On Android, open **Pair Mac**. Use the same trusted Wi-Fi.
+
+Open an idea. On iPhone choose **Share → Send to Mac** and confirm. On Android choose **Send to Mac**. The inbox gets a separate copy of the title, link, notes and script. Audio, video and checklists stay on the phone. Delivery waits for a receipt from the Mac. On iPhone check pending text in **More → Phone inbox**, retry or forget the Mac to discard pending copies. Deleting a note does not recall a copy you sent.
+
+Run `Mobile/Tests/MacSenderTests.sh` on macOS for the Swift interop checks. No real pairing secrets are needed.
 
 ## Leave a note to yourself
 

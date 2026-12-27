@@ -8,6 +8,12 @@ Open **Notebook → Research** to find saved references. Search for a platform, 
 
 **Text** marks a shared excerpt. Ordinary notes you type stay in **All**. **Link** opens the original online. **Saved video** means you have a local file. If the sender provides a video, choose **Save video** to keep a copy. If the file fails, any accompanying link and caption are still saved. Short links stay intact and the app never requests a preview or downloads a video from a web page.
 
+## Send to Mac
+
+Use **Pair Mac** to scan the private code in Paper Prompter’s **Phone inbox**. Open a saved idea, finish any voice transcription and tap **Send to Mac**. The Mac receives a copy of the title, cleaned web link, notes (including transcript) and script. Audio, video and the shot list stay on your phone. Nothing is sent when you simply share a post into Someplace or record a note.
+
+See [Local sharing](LOCAL_SHARING.md) for pairing, offline retries, moving between networks, copying into ChatGPT and the privacy model.
+
 ## Voice notes
 
 Use **Record** from the notebook or within an idea. Stop at any time during the three-minute recording. The app saves the original audio before transcribing it locally with multilingual Whisper Base. Edit the transcript in your notes. To correct the detected language, choose a language from the **Auto** menu and tap **Transcribe** by that clip. The menu offers automatic detection and twelve explicit language choices.
@@ -21,7 +27,7 @@ Use JDK 17, Android SDK 36, Build Tools 36.0.0, NDK 27.1.12297006 and CMake 3.22
 ```sh
 Mobile/Offline/prepare.sh android
 cd Mobile/Android
-./gradlew :app:assembleDebug :app:lintDebug
+./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 ```
 
 The first setup downloads and checks the shared model and whisper.cpp source. The Android build packages the model and licenses in the APK. Voice transcription works without an internet connection or a phone speech recognition service. The app supports Android 12 and later on arm64-v8a phones and x86_64 emulators.

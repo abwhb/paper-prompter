@@ -35,6 +35,7 @@ struct Library {
 final class Studio: ObservableObject {
     let capture: Capture
     let control = Transport()
+    let inbox: PhoneInbox
     let library: Library
     let defaults: UserDefaults
     @Published var panel = "Script"
@@ -77,6 +78,7 @@ final class Studio: ObservableObject {
     init(library: Library, defaults: UserDefaults = .standard, capture: Capture? = nil) throws {
         self.capture = capture ?? Capture(defaults: defaults)
         self.library = library
+        self.inbox = PhoneInbox(directory: library.directory)
         self.defaults = defaults
         let data = defaults.data(forKey: "reader") ?? Data()
         options = (try? JSONDecoder().decode(ReaderOptions.self, from: data)) ?? ReaderOptions()

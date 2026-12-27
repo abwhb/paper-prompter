@@ -26,7 +26,12 @@ else
     codesign --force --sign - --timestamp=none "$app"
 fi
 codesign --verify --deep --strict --verbose=2 "$app"
-ditto -c -k --keepParent "$app" "$stage/$bin-macOS.zip"
+# Keep AppleDouble entries out of Contents. Some ZIP tools extract them as extra
+# files inside the signed bundle, which breaks strict signature verification.
+ditto -c -k --sequesterRsrc --keepParent "$app" "$stage/$bin-macOS.zip"
+ditto -x -k "$stage/$bin-macOS.zip" "$stage/check"
+codesign --verify --deep --strict "$stage/check/$name.app"
+if [ -n "${DEVELOPER_ID:-}" ]; then xcrun stapler validate "$stage/check/$name.app"; fi
 mkdir -p build/release
 mv "$stage/$bin-macOS.zip" build/release/
 cd build/release

@@ -33,3 +33,10 @@ release: all
 .PHONY: install
 install: all
 	sh Tools/install.sh
+
+.PHONY: test-phone
+test-phone: build/.work/PhonePeer
+	sh Tools/test-phone.sh
+
+build/.work/PhonePeer: $(CORE) Tests/Interop/main.swift | build/.work
+	$(SWIFTC) $(FLAGS) $(CORE) Tests/Interop/main.swift -o $@

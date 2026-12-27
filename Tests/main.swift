@@ -17,6 +17,7 @@ func run() throws {
     defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
     let library = Library(directory: root)
     let studio = try Studio(library: library, defaults: defaults)
+    try testInbox(studio, root)
     check(studio.script.hooks.count == 2, "hook count")
     check(studio.script.endings.count == 2, "ending count")
     let fixture = "# HOOK: A\r\n[smile] One / **two words**\n# hook B\nThree\n# BLOCK: Repeat\n[show: invisible]\nFour\n(optional) Five\n# BLOCK: Repeat\nSix\n# ENDING: Out\nSeven"

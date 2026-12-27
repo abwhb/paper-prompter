@@ -7,14 +7,16 @@
     <key>CFBundleName</key><string>Paper Prompter</string>
     <key>CFBundleIdentifier</key><string>io.github.abwhb.PaperPrompter</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>6</string>
-    <key>CFBundleShortVersionString</key><string>2.1.2</string>
+    <key>CFBundleVersion</key><string>8</string>
+    <key>CFBundleShortVersionString</key><string>2.2.1</string>
     <key>LSApplicationCategoryType</key><string>public.app-category.video</string>
     <key>CFBundleIconFile</key><string>PaperPrompter</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Receive links, notes and scripts from Someplace on your paired iPhone or Android phone over your local network.</string>
+    <key>NSBonjourServices</key><array><string>_someplace._tcp</string></array>
     <key>NSCameraUsageDescription</key><string>Preview your chosen camera and record your take to a local file.</string>
     <key>NSMicrophoneUsageDescription</key><string>Show your microphone level and record your voice to a local file.</string>
     <key>NSCameraUseContinuityCameraDeviceType</key><true/>
