@@ -1,0 +1,41 @@
+name: Someplace on iPhone Duo
+on:
+  workflow_dispatch:
+  push:
+    branches: [release/someplace-1.1]
+    paths: ['Mobile/iOS/**', 'Mobile/Core/**', '.github/workflows/duo.yml']
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare offline transcription
+        run: |
+          xcodebuild -version
+          command -v cmake || brew install cmake
+          CMAKE_POLICY_VERSION_MINIMUM=3.5 bash Mobile/Offline/prepare.sh
+      - name: Build unsigned iOS archive
+        working-directory: Mobile/iOS
+        run: |
+          xcodebuild -project PaperPrompter.xcodeproj -scheme PaperPrompter -configuration Release \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO -archivePath "$RUNNER_TEMP/Someplace.xcarchive" archive
+          ditto -ck --keepParent "$RUNNER_TEMP/Someplace.xcarchive" "$RUNNER_TEMP/Someplace-unsigned.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Someplace-unsigned
+          path: ${{ runner.temp }}/Someplace-unsigned.zip
+          retention-days: 2
+      - name: Test the notebook and transfer sheet on iPhone Duo
+        working-directory: Mobile/iOS
+        run: |
+          xcrun simctl list devices available
+          xcodebuild -project PaperPrompter.xcodeproj -scheme PaperPrompter \
+            -destination 'platform=iOS Simulator,name=iPhone Duo,OS=27.2' -parallel-testing-enabled NO \
+            -only-testing:FlowTests/FlowTests -only-testing:FlowTests/MacTransferUITests test

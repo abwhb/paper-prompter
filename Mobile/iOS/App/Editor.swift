@@ -15,6 +15,8 @@ struct SendSheet: UIViewControllerRepresentable {
 }
 
 struct Editor: View {
+    @EnvironmentObject private var sender: MacSender
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State var idea: Idea
     let disk: Notebook
     @ObservedObject var book: Book
@@ -48,9 +50,9 @@ struct Editor: View {
                 } label: {
                     Image(systemName: "chevron.left").font(.headline)
                     Text("Notebook")
-                }.disabled(voice.busy || copying)
+                }.frame(minHeight: 44).accessibilityLabel("Notebook").disabled(voice.busy || copying)
                 Spacer()
-                Text(status).font(.caption).foregroundStyle(Color.pencil)
+                if !typeSize.isAccessibilitySize { Text(status).font(.caption).foregroundStyle(Color.pencil) }
                 Button {
                     idea.pinned.toggle()
                 } label: {
@@ -67,7 +69,7 @@ struct Editor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     TextField("Name your idea", text: $idea.title, axis: .vertical).font(
-                        .system(size: 31, weight: .bold, design: .serif)
+                        .system(.title, design: .serif, weight: .bold)
                     ).focused($typing)
                     Picker("Page", selection: $tab) {
                         Text("Notes").tag(0)
@@ -108,7 +110,7 @@ struct Editor: View {
                     .disabled(voice.busy || idea.script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .opacity(idea.script.isEmpty ? 0.4 : 1).padding(.horizontal, 20).padding(.vertical, 10)
             }
-        }.background(Color.paper.ignoresSafeArea()).foregroundStyle(Color.ink)
+        }.frame(maxWidth: 740).frame(maxWidth: .infinity).background(Color.paper.ignoresSafeArea()).foregroundStyle(Color.ink)
             .onAppear {
                 if lastWrite == nil {
                     lastWrite = idea
@@ -140,7 +142,7 @@ struct Editor: View {
             }
             .sheet(item: $playback) { item in PlayerSheet(url: item.url) }
             .sheet(item: $transfer) { item in SendSheet(url: item.url) }
-            .sheet(isPresented: $sharing) { shareMenu.presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $sharing) { shareMenu.presentationDetents([.large]) }
             .sheet(isPresented: $review) { agent }
             .fullScreenCover(isPresented: $studio) {
                 StudioView(script: idea.script, folder: disk.folder(idea.id)) { name in
@@ -221,7 +223,7 @@ struct Editor: View {
         VStack(alignment: .leading, spacing: 10) {
             Caption(attached ? "What caught your eye?" : "Note to self")
             TextField(attached ? "Why did you save this?" : "Write a thought or tap Speak…", text: $idea.notes, axis: .vertical)
-                .lineLimit(5...20).lineSpacing(5).font(.system(size: 19, design: .serif)).focused($typing)
+                .lineLimit(5...20).lineSpacing(5).font(.system(.body, design: .serif)).focused($typing)
             if !idea.notes.isEmpty {
                 Divider()
                 Button(
@@ -397,14 +399,21 @@ struct Editor: View {
             Button {
                 transfer = SendItem(url: url)
             } label: {
-                Image(systemName: "square.and.arrow.up").frame(width: 36, height: 44)
+                Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
             }.accessibilityLabel("Share \(label)")
         }
     }
     var shareMenu: some View {
         NavigationStack {
             List {
-                Section("Choose what leaves this phone") {
+                Section("Local Wi-Fi") {
+                    NavigationLink {
+                        MacTransfer(idea: idea).environmentObject(sender)
+                    } label: {
+                        Label("Send to Mac", systemImage: "desktopcomputer")
+                    }
+                }
+                Section("Export a file") {
                     Button("Draft file · notes, link, script and tasks", systemImage: "doc") {
                         export("Idea.paper.json")
                     }

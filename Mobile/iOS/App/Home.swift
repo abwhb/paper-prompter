@@ -21,7 +21,7 @@ struct Caption: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 12, weight: .bold, design: .monospaced)).tracking(1.2)
+        Text(text.uppercased()).font(.system(.caption, design: .monospaced, weight: .bold)).tracking(1.2)
             .foregroundStyle(Color.pencil)
     }
 }
@@ -75,6 +75,9 @@ extension View { func pageCard() -> some View { modifier(Sheet()) } }
 struct Home: View {
     @Environment(\.scenePhase) var phase
     @StateObject var book = Book()
+    @StateObject private var sender = MacSender()
+    @State private var showMac = false
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State var filter = "All"
     @State var query = ""
     @State var search = false
@@ -119,7 +122,7 @@ struct Home: View {
                 Text(selectedSource ?? "All sources").lineLimit(1)
                 Image(systemName: "chevron.down").font(.caption.bold())
             }.font(.subheadline.bold()).foregroundStyle(Color.redInk).frame(minHeight: 44)
-        }.accessibilityLabel("Filter by source")
+        }.accessibilityLabel("Filter by source").accessibilityValue(selectedSource ?? "All sources")
     }
     func start(_ idea: Idea = Idea(), speak: Bool = false) {
         guard book.disk != nil else {
@@ -171,9 +174,10 @@ struct Home: View {
                     search.toggle()
                     query = ""
                 } label: {
-                    Image(systemName: search ? "xmark" : "magnifyingglass").frame(width: 40, height: 44)
-                }.accessibilityLabel("Search")
+                    Image(systemName: search ? "xmark" : "magnifyingglass").frame(width: 44, height: 44)
+                }.accessibilityLabel(search ? "Close search" : "Search")
                 Menu {
+                    Button(sender.paired ? "Phone inbox (\(sender.pending) waiting)" : "Pair Mac", systemImage: "desktopcomputer") { showMac = true }
                     Button("Import idea, script or movie", systemImage: "square.and.arrow.down") {
                         importing = true
                     }
@@ -182,7 +186,7 @@ struct Home: View {
                         Link(destination: url) { Label("Privacy policy", systemImage: "hand.raised") }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle").font(.title2).frame(width: 40, height: 44)
+                    Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
                 }.accessibilityLabel("More")
             }.padding(.horizontal, 20).padding(.vertical, 10)
             if search {
@@ -192,13 +196,15 @@ struct Home: View {
             }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(filter == "Research" ? "Research" : "Notebook").font(.system(size: 41, weight: .heavy, design: .rounded)).tracking(-1.8)
-                        Spacer()
-                        if filter == "Research" {
-                            sourcePicker
-                        } else {
-                            Caption("\(visible.count) saved")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline) {
+                            sectionTitle.fixedSize()
+                            Spacer()
+                            sectionInfo.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            sectionTitle
+                            sectionInfo
                         }
                     }.padding(.top, 10)
                     if !book.ideas.isEmpty {
@@ -207,6 +213,8 @@ struct Home: View {
                                 ForEach(filters, id: \.self) { f in
                                     Button(f) { filter = f; selectedSource = nil }.font(.subheadline.bold()).padding(.horizontal, 14)
                                         .padding(.vertical, 10)
+                                        .frame(minHeight: 44)
+                                        .accessibilityAddTraits(filter == f ? .isSelected : [])
                                         .background(
                                             filter == f ? Color.ink : Color.line.opacity(0.55), in: Capsule()
                                         )
@@ -221,6 +229,7 @@ struct Home: View {
                         Text(filter == "Research" && query.isEmpty && selectedSource == nil
                             ? "Share a post, passage or video to Someplace to keep it here." : "No matching ideas.").foregroundStyle(Color.pencil).padding(.vertical, 36)
                     }
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 620 : 310), spacing: 16)], alignment: .leading, spacing: 16) {
                     ForEach(visible) { idea in
                         HStack(spacing: 8) {
                             Button {
@@ -251,7 +260,8 @@ struct Home: View {
                             }
                         }.pageCard()
                     }
-                }.padding(.horizontal, 20).padding(.bottom, 24)
+                    }
+                }.padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 1000).frame(maxWidth: .infinity)
             }.scrollDismissesKeyboard(.immediately).refreshable { book.reload() }
             HStack(spacing: 12) {
                 Button {
@@ -263,12 +273,17 @@ struct Home: View {
                     start(speak: true)
                 } label: {
                     Image(systemName: "waveform").font(.title2.bold()).frame(width: 54, height: 54).background(
-                        Color.hot, in: Circle()
+                        Color.redInk, in: Circle()
                     ).foregroundStyle(.white)
                 }.accessibilityLabel("Record voice note")
             }.padding(.horizontal, 20).padding(.vertical, 10)
-        }.foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
-            .onChange(of: phase) { _, p in if p == .active && editing == nil { book.reload() } }
+        }.frame(maxWidth: 1000).frame(maxWidth: .infinity).foregroundStyle(Color.ink).background(Color.paper.ignoresSafeArea())
+            .onChange(of: phase, initial: true) { _, p in
+                if p == .active {
+                    if editing == nil { book.reload() }
+                    sender.retry()
+                }
+            }
             .onChange(of: book.ideas) { _, _ in
                 if let selectedSource, !sources.contains(selectedSource) { self.selectedSource = nil }
             }
@@ -288,10 +303,17 @@ struct Home: View {
                 }
             ) { request in
                 if let disk = book.disk {
-                    Editor(idea: request.idea, disk: disk, book: book, speak: request.speak)
+                    Editor(idea: request.idea, disk: disk, book: book, speak: request.speak).environmentObject(sender)
                 }
             }
             .sheet(isPresented: $help) { Help() }
+            .sheet(isPresented: $showMac) {
+                NavigationStack {
+                    MacTransfer(idea: nil).environmentObject(sender).toolbar {
+                        Button("Done") { showMac = false }
+                    }
+                }
+            }
             .fileImporter(
                 isPresented: $importing,
                 allowedContentTypes: [.json, .plainText, .movie, UTType(filenameExtension: "md") ?? .plainText]
@@ -314,6 +336,14 @@ struct Home: View {
                 Text(book.problem ?? "")
             }
     }
+    private var sectionTitle: some View {
+        Text(filter == "Research" ? "Research" : "Notebook")
+            .font(.system(.largeTitle, design: .rounded, weight: .heavy)).tracking(-1)
+            .accessibilityAddTraits(.isHeader)
+    }
+    @ViewBuilder private var sectionInfo: some View {
+        if filter == "Research" { sourcePicker } else { Caption("\(visible.count) saved") }
+    }
     var welcome: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 16) {
@@ -321,9 +351,9 @@ struct Home: View {
                     Label("FIRST PAGE", systemImage: "bookmark.fill").font(.caption.bold()).tracking(1.3)
                         .foregroundStyle(Color.redInk)
                     Spacer()
-                    Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot)
+                    Image(systemName: "quote.closing").font(.title).foregroundStyle(Color.hot).accessibilityHidden(true)
                 }
-                Text("What’s on\nyour mind?").font(.system(size: 43, weight: .bold, design: .serif)).tracking(-1.6)
+                Text("What’s on\nyour mind?").font(.system(.largeTitle, design: .serif, weight: .bold)).tracking(-1.6)
                 Text("Save a post, jot down a thought or record why it caught your eye.").foregroundStyle(
                     Color.pencil
                 ).fixedSize(horizontal: false, vertical: true)
@@ -339,7 +369,7 @@ struct Home: View {
                         Text("Try a practice script")
                         Spacer()
                         Image(systemName: "arrow.up.right")
-                    }.font(.headline).foregroundStyle(Color.redInk)
+                    }.font(.headline).foregroundStyle(Color.redInk).frame(minHeight: 44)
                 }
             }.padding(6).pageCard()
             Button {

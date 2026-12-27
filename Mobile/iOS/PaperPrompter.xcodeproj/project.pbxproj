@@ -24,6 +24,8 @@
 		EB7BC3E9BEC29C51DE87097B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3EADC54FD814F5BFA88374C3 /* Assets.xcassets */; };
 		F03772E6A1D3F14456068BDD /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = B55F87467F00DC213F07E59B /* Recorder.swift */; };
 		DF0000000000000000000200 /* LocalSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF0000000000000000000100 /* LocalSpeech.swift */; };
+		DFA110000000000000000201 /* MacSender.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA110000000000000000101 /* MacSender.swift */; };
+		DFA110000000000000000202 /* MacTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFA110000000000000000102 /* MacTransfer.swift */; };
 		DF0000000000000000000201 /* ggml-base-q5_1.bin in Resources */ = {isa = PBXBuildFile; fileRef = DF0000000000000000000101 /* ggml-base-q5_1.bin */; };
 		DF0000000000000000000202 /* NOTICES.txt in Resources */ = {isa = PBXBuildFile; fileRef = DF0000000000000000000102 /* NOTICES.txt */; };
 /* End PBXBuildFile section */
@@ -79,6 +81,8 @@
 		CC4C3C237BC4D49C6B74CE4A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		E3759BAF13714B08B51F4EE6 /* Script.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Script.swift; path = ../../Sources/Script.swift; sourceTree = "<group>"; };
 		DF0000000000000000000100 /* LocalSpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LocalSpeech.swift"; path = "App/LocalSpeech.swift"; sourceTree = SOURCE_ROOT; };
+		DFA110000000000000000101 /* MacSender.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacSender.swift"; path = "App/MacSender.swift"; sourceTree = SOURCE_ROOT; };
+		DFA110000000000000000102 /* MacTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MacTransfer.swift"; path = "App/MacTransfer.swift"; sourceTree = SOURCE_ROOT; };
 		DF0000000000000000000101 /* ggml-base-q5_1.bin */ = {isa = PBXFileReference; lastKnownFileType = file; name = "ggml-base-q5_1.bin"; path = "../Offline/model/ggml-base-q5_1.bin"; sourceTree = SOURCE_ROOT; };
 		DF0000000000000000000102 /* NOTICES.txt */ = {isa = PBXFileReference; lastKnownFileType = text; name = "NOTICES.txt"; path = "../Offline/model/NOTICES.txt"; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -118,6 +122,8 @@
 				64BBB44C509C0B7453B0933F /* Home.swift */,
 				B55F87467F00DC213F07E59B /* Recorder.swift */,
 				DF0000000000000000000100 /* LocalSpeech.swift */,
+				DFA110000000000000000101 /* MacSender.swift */,
+				DFA110000000000000000102 /* MacTransfer.swift */,
 				198697477BFDEF8BBF9A561E /* Studio.swift */,
 				1CBC1AAE656B276E143248CB /* Info.plist */,
 			);
@@ -339,6 +345,8 @@
 				583E0F77DC80EAAA09645C38 /* Home.swift in Sources */,
 				F03772E6A1D3F14456068BDD /* Recorder.swift in Sources */,
 				DF0000000000000000000200 /* LocalSpeech.swift in Sources */,
+				DFA110000000000000000201 /* MacSender.swift in Sources */,
+				DFA110000000000000000202 /* MacTransfer.swift in Sources */,
 				EAC506EB11C948338F2BED4E /* Studio.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -377,7 +385,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Paper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/OfflineSpeech.h";
@@ -386,7 +394,7 @@
 				OTHER_LDFLAGS = ("$(inherited)", "-lLocalWhisper", "-lc++", "-framework", Accelerate);
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PAPER_GROUP = "group.$(PAPER_ID)";
 				PAPER_ID = com.bigosoft.paperprompter;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PAPER_ID)";
@@ -405,12 +413,12 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Paper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = Share/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../Frameworks @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PAPER_GROUP = "group.$(PAPER_ID)";
 				PAPER_ID = com.bigosoft.paperprompter;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PAPER_ID).Share";
@@ -446,7 +454,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Paper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				SWIFT_OBJC_BRIDGING_HEADER = "App/OfflineSpeech.h";
@@ -455,7 +463,7 @@
 				OTHER_LDFLAGS = ("$(inherited)", "-lLocalWhisper", "-lc++", "-framework", Accelerate);
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PAPER_GROUP = "group.$(PAPER_ID)";
 				PAPER_ID = com.bigosoft.paperprompter;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PAPER_ID)";
@@ -542,12 +550,12 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = Paper.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				INFOPLIST_FILE = Share/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../Frameworks @executable_path/Frameworks";
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.1.0;
 				PAPER_GROUP = "group.$(PAPER_ID)";
 				PAPER_ID = com.bigosoft.paperprompter;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(PAPER_ID).Share";

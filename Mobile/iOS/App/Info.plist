@@ -44,7 +44,13 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Record a take while your script scrolls above the camera.</string>
+	<string>Record a take while your script scrolls, or scan a code to pair your Mac.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Find the Mac you paired and send selected notes, scripts and links to its Phone inbox over Wi-Fi.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_someplace._tcp</string>
+	</array>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Record your voice notes and the audio in your takes.</string>
 	<key>PaperGroup</key>
@@ -54,6 +60,8 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>

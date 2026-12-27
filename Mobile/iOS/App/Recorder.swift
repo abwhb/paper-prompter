@@ -145,6 +145,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureFileOutputRecordingDele
     private let queue = DispatchQueue(label: "paper.camera")
     private var output: AVCaptureMovieFileOutput?
     private var device: AVCaptureDevice?
+    private var rotation: AVCaptureDevice.RotationCoordinator?
     private var shutdown = false
     private var request = UUID()
     private var observers = [NSObjectProtocol]()
@@ -239,6 +240,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureFileOutputRecordingDele
                         self.status = "Using " + quality + ". " + preferred + " is unavailable on this camera."
                     }
                     self.device = camera
+                    self.rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
                     self.output = out
                     self.session = s
                     self.phase = .ready
@@ -279,6 +281,7 @@ final class Camera: NSObject, ObservableObject, AVCaptureFileOutputRecordingDele
             s.stopRunning()
             DispatchQueue.main.async {
                 self.device = nil
+                self.rotation = nil
                 self.output = nil
                 self.session = nil
                 self.phase = .off
@@ -290,7 +293,14 @@ final class Camera: NSObject, ObservableObject, AVCaptureFileOutputRecordingDele
         let url = folder.appendingPathComponent(UUID().uuidString + ".mov")
         status = ""
         phase = .starting
-        queue.async { output.startRecording(to: url, recordingDelegate: self) }
+        // Lock the file orientation at the start of the take, independent of window size.
+        let angle = rotation?.videoRotationAngleForHorizonLevelCapture ?? 90
+        queue.async {
+            if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+            output.startRecording(to: url, recordingDelegate: self)
+        }
     }
     func stop() {
         guard let output, phase == .recording || phase == .starting else { return }

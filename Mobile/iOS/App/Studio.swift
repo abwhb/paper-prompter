@@ -4,16 +4,33 @@ import SwiftUI
 final class Lens: UIView {
     override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
     var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    private var rotation: AVCaptureDevice.RotationCoordinator?
+    private var observation: NSKeyValueObservation?
+    func attach(_ session: AVCaptureSession) {
+        preview.session = session
+        guard let device = session.inputs.compactMap({ ($0 as? AVCaptureDeviceInput)?.device })
+            .first(where: { $0.hasMediaType(.video) }) else { return }
+        let coordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview)
+        rotation = coordinator
+        observation = coordinator.observe(\.videoRotationAngleForHorizonLevelPreview, options: [.initial, .new]) { [weak self] _, change in
+            guard let angle = change.newValue else { return }
+            DispatchQueue.main.async {
+                if let connection = self?.preview.connection, connection.isVideoRotationAngleSupported(angle) {
+                    connection.videoRotationAngle = angle
+                }
+            }
+        }
+    }
 }
 struct CameraView: UIViewRepresentable {
     let session: AVCaptureSession
     func makeUIView(context: Context) -> Lens {
         let v = Lens()
         v.preview.videoGravity = .resizeAspectFill
-        v.preview.session = session
+        v.attach(session)
         return v
     }
-    func updateUIView(_ v: Lens, context: Context) {}
+    func updateUIView(_ v: Lens, context: Context) { if v.preview.session !== session { v.attach(session) } }
 }
 
 struct StudioView: View {
@@ -98,13 +115,19 @@ struct StudioView: View {
                         display.font(.system(size: size, weight: .bold, design: .rounded)).multilineTextAlignment(
                             .center
                         )
-                        .lineSpacing(size * 0.24).frame(width: g.size.width - 24).fixedSize(
+                        .lineSpacing(size * 0.24).frame(width: max(1, min(685, g.size.width - 24))).fixedSize(
                             horizontal: false, vertical: true
                         )
                         .background(
                             GeometryReader { m in
                                 Color.clear.onAppear { contentHeight = m.size.height }.onChange(of: m.size.height) {
-                                    _, h in contentHeight = h
+                                    _, h in
+                                    // Preserve progress when lines wrap after a fold or rotation.
+                                    if contentHeight > 1, h > 1 {
+                                        offset = min(h, offset * h / contentHeight)
+                                        baseline = nil
+                                    }
+                                    if h > 1 { contentHeight = h }
                                 }
                             }
                         )
@@ -114,7 +137,7 @@ struct StudioView: View {
                             Image(systemName: "arrowtriangle.right.fill")
                             Spacer()
                             Image(systemName: "arrowtriangle.left.fill")
-                        }.font(.caption).foregroundStyle(Color.golden).offset(y: g.size.height * eye + size / 2)
+                        }.accessibilityHidden(true).font(.caption).foregroundStyle(Color.golden).offset(y: g.size.height * eye + size / 2)
                     }.frame(width: g.size.width, height: g.size.height, alignment: .top).clipped().contentShape(
                         Rectangle()
                     )
@@ -124,6 +147,14 @@ struct StudioView: View {
                             if baseline == nil { baseline = offset }
                             offset = max(0, min(contentHeight, (baseline ?? 0) - v.translation.height))
                         }.onEnded { _ in baseline = nil })
+                    .accessibilityAction(named: "Previous passage") {
+                        playing = false
+                        offset = max(0, offset - g.size.height * 0.5)
+                    }
+                    .accessibilityAction(named: "Next passage") {
+                        playing = false
+                        offset = min(contentHeight, offset + g.size.height * 0.5)
+                    }
                 }
                 if !camera.status.isEmpty {
                     Text(camera.status).font(.caption.bold()).multilineTextAlignment(.center)
@@ -134,6 +165,8 @@ struct StudioView: View {
                             Button(String(format: "%g×", n)) { camera.setZoom(n) }.foregroundStyle(
                                 abs(camera.zoom - n) < 0.01 ? Color.golden : Color.white
                             ).frame(width: 44, height: 44)
+                            .accessibilityLabel("Zoom \(n.formatted()) times")
+                            .accessibilityAddTraits(abs(camera.zoom - n) < 0.01 ? .isSelected : [])
                         }
                     }
                 }
@@ -145,7 +178,9 @@ struct StudioView: View {
                         Image(systemName: "arrow.counterclockwise").frame(width: 44, height: 44)
                     }.accessibilityLabel("Reset")
                     Slider(value: $wpm, in: 60...240, step: 5).tint(.golden)
-                    Text("\(Int(wpm)) wpm").font(.caption.monospacedDigit().bold())
+                        .accessibilityLabel("Reading speed")
+                        .accessibilityValue("\(Int(wpm)) words per minute")
+                    Text("\(Int(wpm)) wpm").font(.caption.monospacedDigit().bold()).accessibilityHidden(true)
                 }
                 HStack(spacing: 14) {
                     if camera.phase == .off {
@@ -187,7 +222,7 @@ struct StudioView: View {
                             .foregroundStyle(Color.ink).background(Color.golden, in: Circle())
                     }.accessibilityLabel(playing ? "Pause" : "Play")
                 }
-            }.padding(.horizontal, 16)
+            }.padding(.horizontal, 16).frame(maxWidth: 740)
         }.foregroundStyle(.white).tint(.white).preferredColorScheme(.dark).interactiveDismissDisabled()
             .onAppear {
                 UIApplication.shared.isIdleTimerDisabled = true

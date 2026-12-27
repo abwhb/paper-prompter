@@ -284,3 +284,34 @@ final class OfflineNoteTests: XCTestCase {
     }
 }
 #endif
+
+final class MacTransferUITests: XCTestCase {
+    func testPairAndSendEntryPoints() throws {
+        let app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(app.buttons["More"].waitForExistence(timeout: 6))
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Pair Mac"].waitForExistence(timeout: 5))
+        app.buttons["Pair Mac"].tap()
+        XCTAssertTrue(app.buttons["Scan code"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Choose a QR image"].exists)
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        app.buttons["New idea"].tap()
+        let transfer = app.buttons["Share or transfer idea"]
+        XCTAssertTrue(transfer.waitForExistence(timeout: 5))
+        transfer.tap()
+        let local = app.buttons["Send to Mac"]
+        XCTAssertTrue(local.waitForExistence(timeout: 5))
+        local.tap()
+        XCTAssertTrue(app.buttons["Scan code"].waitForExistence(timeout: 5))
+        let pic = XCTAttachment(screenshot: app.screenshot())
+        pic.name = "Send to Mac"
+        pic.lifetime = .keepAlways
+        add(pic)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(app.buttons["Choose a QR image"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Send to Mac"].exists)
+        app.terminate()
+    }
+}

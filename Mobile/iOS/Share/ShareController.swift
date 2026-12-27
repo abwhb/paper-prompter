@@ -36,10 +36,20 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         bar.spacing = 10
         bar.axis = .horizontal
         headline.text = "Save to notebook"
-        headline.font = .systemFont(ofSize: 27, weight: .bold)
-        headline.numberOfLines = 2
+        headline.font = .preferredFont(forTextStyle: .title2)
+        headline.accessibilityTraits.insert(.header)
+        headline.numberOfLines = 0
+        headline.adjustsFontForContentSizeCategory = true
+        hint.font = .preferredFont(forTextStyle: .body)
+        hint.adjustsFontForContentSizeCategory = true
+        angle.font = .preferredFont(forTextStyle: .body)
+        angle.adjustsFontForContentSizeCategory = true
+        angle.accessibilityLabel = "What caught your eye? (optional)"
+        close.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        choose.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        mark.isAccessibilityElement = false
         hint.text = "Reading the share…"
-        hint.numberOfLines = 4
+        hint.numberOfLines = 0
         hint.textColor = .darkGray
         preview.clipsToBounds = true
         preview.layer.cornerRadius = 13
@@ -51,13 +61,13 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
         height.isActive = true
         angle.placeholder = "What caught your eye? (optional)"
         angle.borderStyle = .roundedRect
-        angle.heightAnchor.constraint(equalToConstant: 48).isActive = true
+        angle.heightAnchor.constraint(greaterThanOrEqualToConstant: 48).isActive = true
         angle.returnKeyType = .done
         angle.addTarget(self, action: #selector(endTyping), for: .editingDidEndOnExit)
         save.configuration = .filled()
         save.setTitle("Save idea", for: .normal)
         save.tintColor = ink
-        save.heightAnchor.constraint(equalToConstant: 52).isActive = true
+        save.heightAnchor.constraint(greaterThanOrEqualToConstant: 52).isActive = true
         save.isEnabled = false
         save.addTarget(self, action: #selector(commit), for: .touchUpInside)
         choose.configuration = .tinted()
@@ -85,7 +95,7 @@ final class ShareController: UIViewController, PHPickerViewControllerDelegate {
             stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 18),
             stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -18),
         ])
-        preferredContentSize = CGSize(width: 390, height: 510)
+        preferredContentSize = CGSize(width: view.bounds.width, height: 510)
         do {
             disk = try Notebook.local()
             receive()
